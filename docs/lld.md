@@ -346,7 +346,7 @@ das planejadas, na spec da F02, até o snapshot recebê-las.
 | Método e caminho | Situação | Comportamento |
 | --- | --- | --- |
 | `GET /v1/channels` | existe | Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome |
-| `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal").; com `type: private_channel`, cria o Canal privado e grava só a participação de quem cria, sem o lock das participações |
+| `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal"). Com `type: private_channel`, cria o Canal privado e grava só a participação de quem cria, sem o lock das participações |
 | `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança" |
 | `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico) |
 | `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência" |
