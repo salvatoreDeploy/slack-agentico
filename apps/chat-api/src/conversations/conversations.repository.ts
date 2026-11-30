@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { Conversation } from './conversation.entity.js';
+import { CHANNEL_TYPES, Conversation } from './conversation.entity.js';
 
 /**
  * Chave do lock consultivo que serializa a gravação das participações nos Canais públicos: a
@@ -18,13 +18,13 @@ export class ConversationsRepository {
     return this.txHost.tx.getRepository(Conversation);
   }
 
-  /** Os Canais de que a Pessoa participa, em ordem de nome. */
+  /** Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome. */
   listChannelsOf(personId: string): Promise<Conversation[]> {
     return this.conversations
       .createQueryBuilder('conversation')
       .innerJoin('participations', 'participation', 'participation.conversation_id = conversation.id')
       .where('participation.person_id = :personId', { personId })
-      .andWhere('conversation.type = :type', { type: 'public_channel' })
+      .andWhere('conversation.type IN (:...types)', { types: CHANNEL_TYPES })
       .orderBy('conversation.name', 'ASC')
       .getMany();
   }
@@ -72,6 +72,14 @@ export class ConversationsRepository {
       .returning('id')
       .execute();
     return (result.raw as unknown[]).length > 0;
+  }
+
+  /** Grava a participação de uma Pessoa na Conversa. */
+  async joinPerson(conversationId: string, personId: string): Promise<void> {
+    await this.txHost.tx.query('INSERT INTO participations (conversation_id, person_id) VALUES ($1, $2)', [
+      conversationId,
+      personId,
+    ]);
   }
 
   /** Grava a participação de todas as Pessoas na Conversa. */

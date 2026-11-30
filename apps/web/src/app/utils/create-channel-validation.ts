@@ -1,9 +1,12 @@
+import type { ChannelType } from "../services/chat-api";
 import { CHANNEL_DESCRIPTION_MAX_LENGTH, CHANNEL_NAME_MAX_LENGTH, normalizeChannelName } from "./channel-name";
 import { countGraphemes } from "./graphemes";
 
 export interface CreateChannelFields {
   name: string;
   description: string;
+  /** O tipo do Canal, pelo Switch "Tornar privado". */
+  type: ChannelType;
 }
 
 export interface CreateChannelFieldErrors {
@@ -24,6 +27,7 @@ export function readCreateChannelFields(formData: FormData): CreateChannelFields
   return {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
+    type: formData.get("private") === "on" ? "private_channel" : "public_channel",
   };
 }
 

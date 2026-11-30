@@ -11,11 +11,16 @@ import {
 } from 'typeorm';
 import { Person } from '../people/person.entity.js';
 
+/** Os tipos de Canal (GLOSSARY.md): os que têm nome e aparecem na seção Canais. */
+export const CHANNEL_TYPES = ['public_channel', 'private_channel'] as const;
+
+export type ChannelType = (typeof CHANNEL_TYPES)[number];
+
 /**
- * O tipo da Conversa (GLOSSARY.md). O Canal privado e a Conversa direta entram com a F03 e a F04,
- * com `ALTER TYPE` no enum do banco.
+ * O tipo da Conversa (GLOSSARY.md). A Conversa direta entra com a F04, com `ALTER TYPE` no enum do
+ * banco.
  */
-export const CONVERSATION_TYPES = ['public_channel'] as const;
+export const CONVERSATION_TYPES = CHANNEL_TYPES;
 
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
 

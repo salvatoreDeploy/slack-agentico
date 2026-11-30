@@ -1,8 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 import { Person } from '../people/person.entity.js';
 import { PersonResponse } from '../sessions/sessions.dto.js';
-import { Conversation, CONVERSATION_TYPES, type ConversationType } from './conversation.entity.js';
+import { CHANNEL_TYPES, type ChannelType, Conversation, CONVERSATION_TYPES, type ConversationType } from './conversation.entity.js';
 
 /**
  * O Canal na lista da barra lateral. Todo `@ApiProperty` declara o tipo, porque o `tsx` do
@@ -18,11 +18,15 @@ export class ChannelResponse {
   @ApiProperty({ type: String, nullable: true })
   description: string | null;
 
+  @ApiProperty({ type: String, enum: [...CHANNEL_TYPES] })
+  type: ChannelType;
+
   static of(conversation: Conversation): ChannelResponse {
     return {
       id: conversation.id,
       name: conversation.name ?? '',
       description: conversation.description,
+      type: conversation.type,
     };
   }
 }
@@ -41,6 +45,11 @@ export class CreateChannelDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  @ApiPropertyOptional({ type: String, enum: [...CHANNEL_TYPES], default: 'public_channel' })
+  @IsOptional()
+  @IsIn([...CHANNEL_TYPES])
+  type?: ChannelType;
 }
 
 /** Saída de `GET /v1/channels`. */

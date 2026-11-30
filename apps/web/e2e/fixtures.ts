@@ -43,6 +43,12 @@ interface Fixtures {
    * apagado ao fim, com as participações e as Mensagens.
    */
   createdChannelName: string;
+  /**
+   * Cria um Canal privado com nome único `e2e-privado-<id>`, de que só as Pessoas passadas
+   * participam, direto no banco. Os Canais criados por ela são apagados ao fim, com as
+   * participações e as Mensagens.
+   */
+  privateChannel: (participants: TestPerson[]) => Promise<TestChannel>;
 }
 
 interface WorkerFixtures {
@@ -72,13 +78,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 
   testChannel: async ({ database, person }, provide) => {
-    const id = randomUUID();
-    const channel: TestChannel = { id, name: `e2e-${id.slice(-12)}` };
-    await database.query(
-      `INSERT INTO conversations (id, type, name, description)
-       VALUES ($1, 'public_channel', $2, 'Canal de teste')`,
-      [channel.id, channel.name],
-    );
+    const channel = await insertChannel(database, { type: "public_channel", prefix: "e2e", participants: [] });
     // Todas as Pessoas, como na criação de Canal (spec da F02), menos as de outros testes, que
     // podem estar sendo apagadas em paralelo, e mais a Pessoa deste teste.
     await database.query(
@@ -94,6 +94,22 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await signIn(page, person);
     await expectGeral(page);
     await provide(page);
+  },
+
+  privateChannel: async ({ database }, provide) => {
+    const created: string[] = [];
+    await provide(async (participants) => {
+      const channel = await insertChannel(database, {
+        type: "private_channel",
+        prefix: "e2e-privado",
+        participants: participants.map((p) => p.id),
+      });
+      created.push(channel.id);
+      return channel;
+    });
+    if (created.length > 0) {
+      await database.query("DELETE FROM conversations WHERE id = ANY($1::uuid[])", [created]);
+    }
   },
 
   createdChannelName: async ({ database }, provide) => {
@@ -133,6 +149,27 @@ async function insertPerson(database: pg.Pool, name: string): Promise<TestPerson
     [person.id],
   );
   return person;
+}
+
+/**
+ * Grava um Canal direto no banco, com nome único `<prefix>-<id>`, e a participação das Pessoas
+ * passadas num comando só.
+ */
+async function insertChannel(
+  database: pg.Pool,
+  { type, prefix, participants }: { type: "public_channel" | "private_channel"; prefix: string; participants: string[] },
+): Promise<TestChannel> {
+  const id = randomUUID();
+  const channel: TestChannel = { id, name: `${prefix}-${id.slice(-12)}` };
+  await database.query(
+    `WITH channel AS (
+       INSERT INTO conversations (id, type, name, description) VALUES ($1, $2, $3, 'Canal de teste') RETURNING id
+     )
+     INSERT INTO participations (conversation_id, person_id)
+     SELECT channel.id, person_id FROM channel, unnest($4::uuid[]) AS person_id`,
+    [channel.id, type, channel.name, participants],
+  );
+  return channel;
 }
 
 /**
@@ -381,7 +418,17 @@ export async function openChangePassword(page: Page, person: TestPerson): Promis
 
 /** "Adicionar canal", na seção Canais da barra lateral. */
 export function addChannelButton(page: Page): Locator {
-  return page.getByRole("region", { name: "Canais" }).getByRole("button", { name: "Adicionar canal" });
+  return channelsSection(page).getByRole("button", { name: "Adicionar canal" });
+}
+
+/** A seção Canais da barra lateral. */
+export function channelsSection(page: Page): Locator {
+  return page.getByRole("region", { name: "Canais" });
+}
+
+/** A linha de um Canal privado na barra lateral, com o cadeado no nome acessível. */
+export function privateChannelLink(page: Page, name: string): Locator {
+  return channelsSection(page).getByRole("link", { name: `Canal privado ${name}`, exact: true });
 }
 
 /** Abre o diálogo "Criar canal" pela barra lateral e espera o foco no Nome. */
