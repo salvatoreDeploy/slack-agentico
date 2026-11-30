@@ -1698,12 +1698,20 @@
           "description": {
             "type": "string",
             "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "public_channel",
+              "private_channel"
+            ]
           }
         },
         "required": [
           "id",
           "name",
-          "description"
+          "description",
+          "type"
         ]
       },
       "ChannelListResponse": {
@@ -1732,6 +1740,14 @@
             "type": "string",
             "nullable": true,
             "description": "Quebras de linha viram espaço e as pontas são cortadas; vazia, fica nula; até 250 caracteres"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "public_channel",
+              "private_channel"
+            ],
+            "default": "public_channel"
           }
         },
         "required": [
@@ -1769,7 +1785,8 @@
           "type": {
             "type": "string",
             "enum": [
-              "public_channel"
+              "public_channel",
+              "private_channel"
             ]
           },
           "name": {

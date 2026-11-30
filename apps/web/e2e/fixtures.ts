@@ -43,6 +43,12 @@ interface Fixtures {
    * apagado ao fim, com as participações e as Mensagens.
    */
   createdChannelName: string;
+  /**
+   * Cria um Canal privado com nome único `e2e-privado-<id>`, de que só as Pessoas passadas
+   * participam, direto no banco. Os Canais criados por ela são apagados ao fim, com as
+   * participações e as Mensagens.
+   */
+  privateChannel: (participants: TestPerson[]) => Promise<TestChannel>;
 }
 
 interface WorkerFixtures {
@@ -94,6 +100,30 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await signIn(page, person);
     await expectGeral(page);
     await provide(page);
+  },
+
+  privateChannel: async ({ database }, provide) => {
+    const created: string[] = [];
+    await provide(async (participants) => {
+      const id = randomUUID();
+      const channel: TestChannel = { id, name: `e2e-privado-${id.slice(-12)}` };
+      await database.query(
+        `INSERT INTO conversations (id, type, name, description)
+         VALUES ($1, 'private_channel', $2, 'Canal privado de teste')`,
+        [channel.id, channel.name],
+      );
+      for (const person of participants) {
+        await database.query("INSERT INTO participations (conversation_id, person_id) VALUES ($1, $2)", [
+          channel.id,
+          person.id,
+        ]);
+      }
+      created.push(channel.id);
+      return channel;
+    });
+    for (const id of created) {
+      await database.query("DELETE FROM conversations WHERE id = $1", [id]);
+    }
   },
 
   createdChannelName: async ({ database }, provide) => {

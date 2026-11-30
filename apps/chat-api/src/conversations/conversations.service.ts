@@ -10,7 +10,7 @@ import {
   normalizeChannelDescription,
   normalizeChannelName,
 } from './channel-name.js';
-import { Conversation } from './conversation.entity.js';
+import { type ChannelType, Conversation } from './conversation.entity.js';
 import { ChannelNameTakenError, ConversationNotFoundError } from './conversations.errors.js';
 import { ConversationsRepository } from './conversations.repository.js';
 
@@ -18,16 +18,21 @@ import { ConversationsRepository } from './conversations.repository.js';
 export class ConversationsService {
   constructor(private readonly conversations: ConversationsRepository) {}
 
-  /** Os Canais de que a Pessoa participa, em ordem de nome. */
+  /** Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome. */
   listChannels(personId: string): Promise<Conversation[]> {
     return this.conversations.listChannelsOf(personId);
   }
 
   /**
-   * Cria o Canal público com o nome normalizado e a descrição tratada (spec da F02, "Nome do
-   * Canal"). A entrada é conferida antes de abrir a transação, para o 400 não ocupar uma conexão.
+   * Cria o Canal com o nome normalizado e a descrição tratada (spec da F02, "Nome do Canal"). A
+   * entrada é conferida antes de abrir a transação, para o 400 não ocupar uma conexão.
    */
-  createChannel(personId: string, rawName: string, rawDescription?: string | null): Promise<Conversation> {
+  createChannel(
+    personId: string,
+    rawName: string,
+    rawDescription?: string | null,
+    type: ChannelType = 'public_channel',
+  ): Promise<Conversation> {
     const name = normalizeChannelName(rawName);
     const description = normalizeChannelDescription(rawDescription ?? '');
     const errors: FieldError[] = [];
@@ -46,28 +51,40 @@ export class ConversationsService {
     if (errors.length > 0) {
       throw new ValidationFailedError(errors);
     }
-    return this.insertChannel(personId, name, description);
+    return this.insertChannel(personId, name, description, type);
   }
 
   /**
-   * Grava o Canal e a participação de todas as Pessoas, sob o lock das participações, para uma
-   * conta criada ao mesmo tempo não ficar fora dele (spec da F02, "Conversas e participação"). O
-   * nome já usado é conferido pelo índice único, e não por uma leitura antes, para duas criações
-   * simultâneas não passarem as duas.
+   * Grava o Canal e as participações. O Canal público ganha a de todas as Pessoas, sob o lock das
+   * participações, para uma conta criada ao mesmo tempo não ficar fora dele (spec da F02,
+   * "Conversas e participação"). O privado ganha só a de quem cria, sem o lock, porque uma conta
+   * nova não entra nele (spec da F03). O nome já usado é conferido pelo índice único, e não por uma
+   * leitura antes, para duas criações simultâneas não passarem as duas.
    */
   @Transactional()
-  private async insertChannel(personId: string, name: string, description: string | null): Promise<Conversation> {
-    await this.conversations.lockPublicChannelParticipations();
+  private async insertChannel(
+    personId: string,
+    name: string,
+    description: string | null,
+    type: ChannelType,
+  ): Promise<Conversation> {
+    if (type === 'public_channel') {
+      await this.conversations.lockPublicChannelParticipations();
+    }
     const channel = new Conversation();
     channel.id = uuidv7();
-    channel.type = 'public_channel';
+    channel.type = type;
     channel.name = name;
     channel.description = description;
     channel.createdBy = personId;
     if (!(await this.conversations.insertChannel(channel))) {
       throw new ChannelNameTakenError();
     }
-    await this.conversations.joinAllPeople(channel.id);
+    if (type === 'public_channel') {
+      await this.conversations.joinAllPeople(channel.id);
+    } else {
+      await this.conversations.joinPerson(channel.id, personId);
+    }
     return channel;
   }
 

@@ -29,7 +29,7 @@ export class ConversationsController {
   @ApiProblemResponse(409, ['channel_name_taken'])
   @ApiProblemResponse(413, ['payload_too_large'])
   async createChannel(@Req() request: AuthenticatedRequest, @Body() body: CreateChannelDto): Promise<ChannelResponse> {
-    const channel = await this.conversations.createChannel(request.person.id, body.name, body.description);
+    const channel = await this.conversations.createChannel(request.person.id, body.name, body.description, body.type);
     return ChannelResponse.of(channel);
   }
 

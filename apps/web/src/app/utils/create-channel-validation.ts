@@ -4,6 +4,8 @@ import { countGraphemes } from "./graphemes";
 export interface CreateChannelFields {
   name: string;
   description: string;
+  /** O Switch "Tornar privado" ligado. */
+  isPrivate: boolean;
 }
 
 export interface CreateChannelFieldErrors {
@@ -24,6 +26,7 @@ export function readCreateChannelFields(formData: FormData): CreateChannelFields
   return {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
+    isPrivate: formData.get("private") === "on",
   };
 }
 

@@ -46,7 +46,7 @@ export default async function ChannelPage({ params }: PageProps<"/canais/[id]">)
   const { conversation } = result;
   return (
     <>
-      <ConversationHeader name={conversation.name} description={conversation.description} />
+      <ConversationHeader name={conversation.name} description={conversation.description} type={conversation.type} />
       <ChannelConversation
         key={conversation.id}
         conversationId={conversation.id}
@@ -58,6 +58,7 @@ export default async function ChannelPage({ params }: PageProps<"/canais/[id]">)
             <ConversationIntro
               name={conversation.name}
               description={conversation.description}
+              type={conversation.type}
               createdBy={conversation.created_by}
               createdAt={conversation.created_at}
             />

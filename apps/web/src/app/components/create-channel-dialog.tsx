@@ -10,17 +10,20 @@ import { readCreateChannelFields, validateCreateChannel } from "../utils/create-
 import { countGraphemes } from "../utils/graphemes";
 import { Button } from "./button";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader } from "./dialog";
-import { Field, fieldDescribedBy } from "./field";
+import { Field, fieldDescribedBy, fieldHintId } from "./field";
 import { ChannelIcon } from "./channel-icon";
 import { Input } from "./input";
+import { Switch } from "./switch";
 
 // Textos dos frames "Diálogos / Criar canal / <Estado>" do Pencil, donos do microtexto.
 const DESCRIPTION = "Canais organizam a conversa por assunto, projeto ou time.";
 const NAME_HINT = "Minúsculas, sem espaços. Ex.: planejamento-q4";
 const FAILURE_MESSAGE = "Não foi possível criar o canal. Tente de novo.";
+const PRIVATE_HINT = "Só pessoas convidadas veem e participam de um canal privado.";
 
 const NAME_ID = "channel-name";
 const DESCRIPTION_ID = "channel-description";
+const PRIVATE_ID = "channel-private";
 
 /**
  * Confere os campos no navegador e só chama a ação com eles bons; a ação confere de novo. Se o
@@ -111,7 +114,7 @@ function CreateChannelForm() {
       <DialogBody>
         <Field htmlFor={NAME_ID} label="Nome" error={fieldErrors?.name} hint={nameHint}>
           <div className="relative">
-            <ChannelIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-muted" />
+            <ChannelIcon type="public_channel" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-muted" />
             <Input
               ref={nameRef}
               id={NAME_ID}
@@ -148,6 +151,17 @@ function CreateChannelForm() {
             })}
           />
         </Field>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col">
+            <label htmlFor={PRIVATE_ID} className="text-body font-bold text-fg">
+              Tornar privado
+            </label>
+            <p id={fieldHintId(PRIVATE_ID)} className="text-small text-fg-muted">
+              {PRIVATE_HINT}
+            </p>
+          </div>
+          <Switch id={PRIVATE_ID} name="private" aria-describedby={fieldHintId(PRIVATE_ID)} />
+        </div>
         {state.error === "unavailable" && (
           <p role="alert" className="text-small text-danger-fg">
             {FAILURE_MESSAGE}

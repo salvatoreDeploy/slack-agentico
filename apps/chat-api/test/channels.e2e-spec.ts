@@ -42,6 +42,7 @@ describe('GET /v1/channels (e2e)', () => {
       id: expect.any(String),
       name: 'geral',
       description: 'Canal de todo o Workspace',
+      type: 'public_channel',
     });
   });
 
@@ -57,6 +58,7 @@ interface ChannelBody {
   id: string;
   name: string;
   description: string | null;
+  type: 'public_channel' | 'private_channel';
 }
 
 describe('POST /v1/channels (e2e)', () => {
@@ -113,7 +115,12 @@ describe('POST /v1/channels (e2e)', () => {
 
     expect(response.status).toBe(201);
     const channel = response.body as ChannelBody;
-    expect(channel).toEqual({ id: expect.any(String), name: `cafe-vendas-${id}`, description: 'Metas do time' });
+    expect(channel).toEqual({
+      id: expect.any(String),
+      name: `cafe-vendas-${id}`,
+      description: 'Metas do time',
+      type: 'public_channel',
+    });
     const conversation = await request(app.getHttpServer())
       .get(`/v1/conversations/${channel.id}`)
       .set('Cookie', sessionCookie(token));
@@ -222,5 +229,97 @@ describe('POST /v1/channels (e2e)', () => {
     const response = await request(app.getHttpServer()).post('/v1/channels').send({ name: 'sem-sessao' });
 
     expect(response.status).toBe(401);
+  });
+
+  it('cria o Canal privado só com quem criou', async () => {
+    const other = await createPerson(app);
+    const otherToken = await login(app, other);
+    const token = await login(app, await createPerson(app));
+    const name = `privado-${suffix()}`;
+
+    const response = await create(token, { name, type: 'private_channel' });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ id: expect.any(String), name, description: null, type: 'private_channel' });
+    const otherChannels = await request(app.getHttpServer()).get('/v1/channels').set('Cookie', sessionCookie(otherToken));
+    expect((otherChannels.body as { channels: ChannelBody[] }).channels.map((c) => c.name)).not.toContain(name);
+  });
+
+  it('um type inválido responde 400', async () => {
+    const token = await login(app, await createPerson(app));
+
+    const response = await create(token, { name: `tipo-${suffix()}`, type: 'direct' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: 'validation_failed', errors: [{ field: 'type' }] });
+  });
+
+  it('o nome de um Canal privado já usado responde 409 com o mesmo corpo', async () => {
+    const owner = await login(app, await createPerson(app));
+    const outsider = await login(app, await createPerson(app));
+    const name = `privado-usado-${suffix()}`;
+    await create(owner, { name, type: 'private_channel' });
+    const publicTaken = await create(owner, { name: 'geral' });
+
+    const byOwner = await create(owner, { name });
+    const byOutsider = await create(outsider, { name, type: 'private_channel' });
+
+    expect(byOwner.status).toBe(409);
+    expect(byOutsider.status).toBe(409);
+    expect(byOwner.body).toEqual(publicTaken.body);
+    expect(byOutsider.body).toEqual(publicTaken.body);
+  });
+
+  it('lista o Canal privado de quem participa, na ordem de nome, com o type', async () => {
+    const token = await login(app, await createPerson(app));
+    const id = suffix();
+    const first = await createChannel(token, `aaa-${id}`);
+    const privateChannel = (await create(token, { name: `bbb-${id}`, type: 'private_channel' })).body as ChannelBody;
+    const last = await createChannel(token, `ccc-${id}`);
+
+    const response = await request(app.getHttpServer()).get('/v1/channels').set('Cookie', sessionCookie(token));
+
+    const ours = (response.body as { channels: ChannelBody[] }).channels.filter((c) => c.name.endsWith(id));
+    expect(ours).toEqual([first, privateChannel, last]);
+    expect(privateChannel.type).toBe('private_channel');
+  });
+
+  it('o Canal privado não aparece para outra Pessoa nem para uma conta criada depois', async () => {
+    const before = await login(app, await createPerson(app));
+    const token = await login(app, await createPerson(app));
+    const name = `privado-${suffix()}`;
+    await create(token, { name, type: 'private_channel' });
+    const after = await login(app, await createPerson(app));
+
+    const lists = await Promise.all(
+      [before, after].map((t) => request(app.getHttpServer()).get('/v1/channels').set('Cookie', sessionCookie(t))),
+    );
+
+    for (const list of lists) {
+      expect((list.body as { channels: ChannelBody[] }).channels.map((c) => c.name)).not.toContain(name);
+    }
+  });
+
+  it('o Canal privado responde 404 a quem não participa, como um id que não existe', async () => {
+    const owner = await login(app, await createPerson(app));
+    const outsider = await login(app, await createPerson(app));
+    const channel = (await create(owner, { name: `privado-${suffix()}`, type: 'private_channel' })).body as ChannelBody;
+    const missing = randomUUID();
+    const calls = (id: string) => [
+      request(app.getHttpServer()).get(`/v1/conversations/${id}`).set('Cookie', sessionCookie(outsider)),
+      request(app.getHttpServer()).get(`/v1/conversations/${id}/messages`).set('Cookie', sessionCookie(outsider)),
+      request(app.getHttpServer())
+        .post(`/v1/conversations/${id}/messages`)
+        .set('Cookie', sessionCookie(outsider))
+        .send({ client_message_id: randomUUID(), body: 'oi' }),
+    ];
+
+    const [privateResponses, missingResponses] = await Promise.all([
+      Promise.all(calls(channel.id)),
+      Promise.all(calls(missing)),
+    ]);
+
+    expect(privateResponses.map((r) => r.status)).toEqual([404, 404, 404]);
+    expect(privateResponses.map((r) => r.body)).toEqual(missingResponses.map((r) => r.body));
   });
 });

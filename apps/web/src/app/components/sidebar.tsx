@@ -26,7 +26,7 @@ export function Sidebar({ channels }: SidebarProps) {
         <SidebarSection title="Canais">
           {channels.map((channel) => (
             <li key={channel.id}>
-              <SidebarRow href={channelPath(channel.id)} icon={<ChannelIcon />}>
+              <SidebarRow href={channelPath(channel.id)} icon={<ChannelIcon type={channel.type} />}>
                 {channel.name}
               </SidebarRow>
             </li>
