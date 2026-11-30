@@ -1,6 +1,6 @@
 # 02: Criar Canal privado
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** a Pessoa liga "Tornar privado" no diálogo "Criar canal" e cai no Canal
 privado, de que só ela participa. O Canal aparece com o cadeado na barra lateral e no cabeçalho.

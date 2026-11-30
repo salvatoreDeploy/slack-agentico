@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-11-25 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-11-30 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -154,9 +154,12 @@ novas tentativas e idempotência").
 - **Limite de tentativas de login:** a chave é só o e-mail normalizado, exista ele ou não. O IP
   fica de fora, porque a origem dele atrás do proxy depende da PaaS (HLD, seção 12)
   ([ADR 0023](adr/0023-limite-de-login-por-email.md)). A regra está em "Sessão e login".
-- **Participação em canal privado e conversa direta:** o lugar no código onde a API do chat a
-  confere está a definir. Id malformado, Conversa inexistente e Conversa sem participação de quem
-  pede respondem igual, 404 `not_found`, e nunca 403, para não revelar que a Conversa existe.
+- **Participação em Conversa:** o service de Conversas da API do chat confere a participação de
+  quem pede antes de ler ou escrever numa Conversa, sem olhar o tipo, e as rotas de Mensagens o
+  chamam. Vale para o Canal público e para o Canal privado (spec da F03, "Conversas e
+  participação"); o lugar da conferência na Conversa direta está a definir, com a F04. Id
+  malformado, Conversa inexistente e Conversa sem participação de quem pede respondem igual, 404
+  `not_found`, e nunca 403, para não revelar que a Conversa existe.
 - **Credenciais de bot e de serviço:** a forma (um segredo por processo ou por agente) está a
   definir. Toda ação de bot leva o identificador de pedido
   ([ADR 0011](adr/0011-identificador-de-pedido.md)).
@@ -272,7 +275,7 @@ exigem estão em "Conceitos transversais de implementação", seção "Concorrê
 | Chat | Pessoas (perfil, papel de administrador, permissão de dados) | existe, com as colunas da F01 (schema nas migrações); o perfil, o papel e a permissão entram com as F09, F10 e F13 |
 | Chat | Sessões | existe (schema nas migrações) |
 | Chat | Tentativas de login | planejada; forma na spec da F01 |
-| Chat | Conversas (Canal público, Canal privado, Conversa direta), numa tabela com tipo ([ADR 0025](adr/0025-conversas-numa-tabela-com-tipo.md)) | existe, com o tipo `public_channel` (schema nas migrações); o Canal privado e a Conversa direta entram com as F03 e F04 |
+| Chat | Conversas (Canal público, Canal privado, Conversa direta), numa tabela com tipo ([ADR 0025](adr/0025-conversas-numa-tabela-com-tipo.md)) | existe, com o tipo `public_channel` (schema nas migrações); a Conversa direta entra com a F04. Alteração `planejada`: o tipo `private_channel` (F03-T02) |
 | Chat | Participação de Pessoa em Conversa | existe (schema nas migrações) |
 | Chat | Mensagens (autor pessoa ou bot, citação, marca "dados de negócio") | existe, com o autor Pessoa (schema nas migrações). O autor Bot, a citação e a marca entram com as F10, F07 e F13 |
 | Chat | Menções | a detalhar |
@@ -294,7 +297,9 @@ token da Sessão guardado só como hash; e apagar a Pessoa apaga as Sessões del
 Regras de Conversas e participação que o schema não mostra: todo Canal público tem a participação
 gravada de todas as Pessoas, e criar um Canal público ou uma conta grava as participações na mesma
 transação ([ADR 0024](adr/0024-participacao-gravada-em-canal-publico.md)); o nome do Canal é
-único entre os Canais; um Bot não tem participação.
+único entre os Canais; um Bot não tem participação. Alteração `planejada` (F03): o Canal privado
+tem só a participação de quem o criou e de quem foi convidado, e criar uma conta não grava a
+participação da Pessoa nova nele.
 
 ## 5. Interfaces
 
@@ -340,8 +345,8 @@ das planejadas, na spec da F02, até o snapshot recebê-las.
 
 | Método e caminho | Situação | Comportamento |
 | --- | --- | --- |
-| `GET /v1/channels` | existe | Os Canais de que a Pessoa participa, em ordem de nome |
-| `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal") |
+| `GET /v1/channels` | existe | Os Canais de que a Pessoa participa, em ordem de nome. Alteração `planejada` (F03-T02): os Canais privados de que ela participa entram na lista, e cada Canal traz o `type` |
+| `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal"). Alteração `planejada` (F03-T02): aceita `type`, e o Canal privado grava só a participação de quem cria, sem o lock das participações |
 | `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança" |
 | `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico) |
 | `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência" |
@@ -451,7 +456,7 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |
 | A definir | Sessão | Perfil próprio e de outras pessoas | Editar o próprio perfil e a presença | a detalhar |
 | A definir | Sessão | Busca de pessoas | Abrir conversa direta | a detalhar |
-| Diálogo na casca | Sessão | — | Criar Canal público (F02), pela ação "Adicionar canal" da barra lateral | existe |
+| Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe; o privado, `planejada` |
 | A definir | Sessão | — | Convidar para Canal privado (F03) | a detalhar |
 | A definir | Sessão; conectar e desconectar só para administrador | Agentes e estado de conexão | Conectar e desconectar agente | a detalhar |
 
@@ -672,7 +677,7 @@ As decisões que mudam o desenho estão no HLD, seção 10.
 **Conceitos transversais**
 
 - [ ] Credenciais de bot (por processo ou por agente) e credencial de serviço.
-- [ ] Lugar da conferência de participação em canal privado e conversa direta.
+- [ ] Lugar da conferência de participação na Conversa direta (F04).
 - [ ] Função única que monta a mensagem para cada destinatário.
 - [ ] Onde a transação começa e como passa entre módulos.
 - [ ] Publicação do evento depois do commit: direta ou por tabela de saída.
