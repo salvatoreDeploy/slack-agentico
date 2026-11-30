@@ -68,7 +68,8 @@ export class ConversationsService {
     description: string | null,
     type: ChannelType,
   ): Promise<Conversation> {
-    if (type === 'public_channel') {
+    const isPublic = type === 'public_channel';
+    if (isPublic) {
       await this.conversations.lockPublicChannelParticipations();
     }
     const channel = new Conversation();
@@ -80,7 +81,7 @@ export class ConversationsService {
     if (!(await this.conversations.insertChannel(channel))) {
       throw new ChannelNameTakenError();
     }
-    if (type === 'public_channel') {
+    if (isPublic) {
       await this.conversations.joinAllPeople(channel.id);
     } else {
       await this.conversations.joinPerson(channel.id, personId);

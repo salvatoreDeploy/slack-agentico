@@ -189,7 +189,7 @@ export const listChannels = cache(async (token: string): Promise<ChannelsResult>
   throw new ChatApiUnavailableError(response.status);
 });
 
-/** Uma Conversa, como `GET /v1/conversations/:id` a devolve. Na F02, só Canal público. */
+/** Uma Conversa, como `GET /v1/conversations/:id` a devolve: um Canal, público ou privado. */
 export interface Conversation {
   id: string;
   type: ChannelType;
@@ -303,7 +303,7 @@ export type CreateChannelResult =
   | { status: "unavailable" };
 
 /**
- * Cria o Canal público: `POST /v1/channels`, com o cookie de sessão repassado. Nunca lança; a
+ * Cria o Canal: `POST /v1/channels`, com o cookie de sessão repassado. Nunca lança; a
  * Server Action traduz cada resultado num estado do diálogo.
  */
 export async function createChannel(

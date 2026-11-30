@@ -98,12 +98,22 @@ describe('POST /v1/channels (e2e)', () => {
   }
 
   /** Cria o Canal no Arrange, falhando sozinho se não for criado. */
-  async function createChannel(token: string, name: string): Promise<ChannelBody> {
-    const response = await create(token, { name });
+  async function createChannel(
+    token: string,
+    name: string,
+    type: ChannelBody['type'] = 'public_channel',
+  ): Promise<ChannelBody> {
+    const response = await create(token, { name, type });
     if (response.status !== 201) {
       throw new Error(`O Canal do Arrange não foi criado: ${response.status}`);
     }
     return response.body as ChannelBody;
+  }
+
+  /** Os nomes dos Canais que a Pessoa vê na lista. */
+  async function listChannelNames(token: string): Promise<string[]> {
+    const response = await request(app.getHttpServer()).get('/v1/channels').set('Cookie', sessionCookie(token));
+    return (response.body as { channels: ChannelBody[] }).channels.map((c) => c.name);
   }
 
   it('cria o Canal com o nome normalizado e a descrição tratada', async () => {
@@ -232,8 +242,6 @@ describe('POST /v1/channels (e2e)', () => {
   });
 
   it('cria o Canal privado só com quem criou', async () => {
-    const other = await createPerson(app);
-    const otherToken = await login(app, other);
     const token = await login(app, await createPerson(app));
     const name = `privado-${suffix()}`;
 
@@ -241,8 +249,6 @@ describe('POST /v1/channels (e2e)', () => {
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ id: expect.any(String), name, description: null, type: 'private_channel' });
-    const otherChannels = await request(app.getHttpServer()).get('/v1/channels').set('Cookie', sessionCookie(otherToken));
-    expect((otherChannels.body as { channels: ChannelBody[] }).channels.map((c) => c.name)).not.toContain(name);
   });
 
   it('um type inválido responde 400', async () => {
@@ -255,10 +261,12 @@ describe('POST /v1/channels (e2e)', () => {
   });
 
   it('o nome de um Canal privado já usado responde 409 com o mesmo corpo', async () => {
-    const owner = await login(app, await createPerson(app));
-    const outsider = await login(app, await createPerson(app));
+    const [owner, outsider] = await Promise.all([
+      createPerson(app).then((p) => login(app, p)),
+      createPerson(app).then((p) => login(app, p)),
+    ]);
     const name = `privado-usado-${suffix()}`;
-    await create(owner, { name, type: 'private_channel' });
+    await createChannel(owner, name, 'private_channel');
     const publicTaken = await create(owner, { name: 'geral' });
 
     const byOwner = await create(owner, { name });
@@ -274,36 +282,36 @@ describe('POST /v1/channels (e2e)', () => {
     const token = await login(app, await createPerson(app));
     const id = suffix();
     const first = await createChannel(token, `aaa-${id}`);
-    const privateChannel = (await create(token, { name: `bbb-${id}`, type: 'private_channel' })).body as ChannelBody;
+    const privateChannel = await createChannel(token, `bbb-${id}`, 'private_channel');
     const last = await createChannel(token, `ccc-${id}`);
 
     const response = await request(app.getHttpServer()).get('/v1/channels').set('Cookie', sessionCookie(token));
 
     const ours = (response.body as { channels: ChannelBody[] }).channels.filter((c) => c.name.endsWith(id));
     expect(ours).toEqual([first, privateChannel, last]);
-    expect(privateChannel.type).toBe('private_channel');
   });
 
   it('o Canal privado não aparece para outra Pessoa nem para uma conta criada depois', async () => {
-    const before = await login(app, await createPerson(app));
-    const token = await login(app, await createPerson(app));
-    const name = `privado-${suffix()}`;
-    await create(token, { name, type: 'private_channel' });
+    const [before, token] = await Promise.all([
+      createPerson(app).then((p) => login(app, p)),
+      createPerson(app).then((p) => login(app, p)),
+    ]);
+    const { name } = await createChannel(token, `privado-${suffix()}`, 'private_channel');
     const after = await login(app, await createPerson(app));
 
-    const lists = await Promise.all(
-      [before, after].map((t) => request(app.getHttpServer()).get('/v1/channels').set('Cookie', sessionCookie(t))),
-    );
+    const lists = await Promise.all([listChannelNames(before), listChannelNames(after)]);
 
-    for (const list of lists) {
-      expect((list.body as { channels: ChannelBody[] }).channels.map((c) => c.name)).not.toContain(name);
+    for (const names of lists) {
+      expect(names).not.toContain(name);
     }
   });
 
   it('o Canal privado responde 404 a quem não participa, como um id que não existe', async () => {
-    const owner = await login(app, await createPerson(app));
-    const outsider = await login(app, await createPerson(app));
-    const channel = (await create(owner, { name: `privado-${suffix()}`, type: 'private_channel' })).body as ChannelBody;
+    const [owner, outsider] = await Promise.all([
+      createPerson(app).then((p) => login(app, p)),
+      createPerson(app).then((p) => login(app, p)),
+    ]);
+    const channel = await createChannel(owner, `privado-${suffix()}`, 'private_channel');
     const missing = randomUUID();
     const calls = (id: string) => [
       request(app.getHttpServer()).get(`/v1/conversations/${id}`).set('Cookie', sessionCookie(outsider)),

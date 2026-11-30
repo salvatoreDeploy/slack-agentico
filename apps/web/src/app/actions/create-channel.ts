@@ -37,12 +37,7 @@ export async function createChannel(_previous: CreateChannelState, formData: For
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const result = token
-    ? await requestCreateChannel(
-        token,
-        fields.name,
-        fields.description,
-        fields.isPrivate ? "private_channel" : "public_channel",
-      )
+    ? await requestCreateChannel(token, fields.name, fields.description, fields.type)
     : ({ status: "unauthenticated" } as const);
 
   switch (result.status) {

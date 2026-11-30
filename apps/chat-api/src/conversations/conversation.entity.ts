@@ -20,7 +20,7 @@ export type ChannelType = (typeof CHANNEL_TYPES)[number];
  * O tipo da Conversa (GLOSSARY.md). A Conversa direta entra com a F04, com `ALTER TYPE` no enum do
  * banco.
  */
-export const CONVERSATION_TYPES = [...CHANNEL_TYPES] as const;
+export const CONVERSATION_TYPES = CHANNEL_TYPES;
 
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
 

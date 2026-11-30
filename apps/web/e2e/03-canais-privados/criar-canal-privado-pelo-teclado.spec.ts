@@ -1,6 +1,6 @@
 // spec: e2e/plans/03-canais-privados.plan.md
 // seed: e2e/seed.spec.ts
-import { addChannelButton, expect, expectChannel, tabUntilFocused, test } from "../fixtures";
+import { addChannelButton, expect, expectChannel, privateChannelLink, tabUntilFocused, test } from "../fixtures";
 
 test.describe("Criar Canal privado", () => {
   test("cria o Canal privado só pelo teclado", async ({ loggedInPage: page, createdChannelName: name }) => {
@@ -18,8 +18,6 @@ test.describe("Criar Canal privado", () => {
     await page.keyboard.press("Enter");
 
     await expectChannel(page, name);
-    await expect(
-      page.getByRole("region", { name: "Canais" }).getByRole("link", { name: `Canal privado ${name}`, exact: true }),
-    ).toBeVisible();
+    await expect(privateChannelLink(page, name)).toBeVisible();
   });
 });

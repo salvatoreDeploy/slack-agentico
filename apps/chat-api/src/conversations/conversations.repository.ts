@@ -24,7 +24,7 @@ export class ConversationsRepository {
       .createQueryBuilder('conversation')
       .innerJoin('participations', 'participation', 'participation.conversation_id = conversation.id')
       .where('participation.person_id = :personId', { personId })
-      .andWhere('conversation.type IN (:...types)', { types: [...CHANNEL_TYPES] })
+      .andWhere('conversation.type IN (:...types)', { types: CHANNEL_TYPES })
       .orderBy('conversation.name', 'ASC')
       .getMany();
   }

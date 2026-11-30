@@ -1,6 +1,6 @@
 // spec: e2e/plans/03-canais-privados.plan.md
 // seed: e2e/seed.spec.ts
-import { expect, expectChannel, openCreateChannel, test } from "../fixtures";
+import { channelsSection, expect, expectChannel, openCreateChannel, privateChannelLink, test } from "../fixtures";
 
 test.describe("Criar Canal privado", () => {
   test("cria o Canal privado pelo Switch, com o cadeado na barra lateral e no cabeçalho", async ({
@@ -17,12 +17,8 @@ test.describe("Criar Canal privado", () => {
     await dialog.getByRole("button", { name: "Criar canal" }).click();
 
     await expectChannel(page, name);
-    const channels = page.getByRole("region", { name: "Canais" });
-    await expect(channels.getByRole("link", { name: `Canal privado ${name}`, exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(channels.getByRole("link", { name: "geral", exact: true })).toBeVisible();
+    await expect(privateChannelLink(page, name)).toHaveAttribute("aria-current", "page");
+    await expect(channelsSection(page).getByRole("link", { name: "geral", exact: true })).toBeVisible();
     await expect(page.getByRole("main").locator("header").getByRole("img", { name: "Canal privado" })).toBeVisible();
   });
 });
