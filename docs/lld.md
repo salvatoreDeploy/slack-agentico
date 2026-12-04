@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-11-30 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-03 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -341,13 +341,14 @@ de eventos do WebSocket estão a definir. O que já está decidido:
 | `PUT /v1/me/password` | existe | Trocar a senha ("Sessão e login") |
 
 **API do chat: Conversas** (para o BFF). Das rotas que existem, a forma está no `openapi.json`;
-das planejadas, na spec da F02, até o snapshot recebê-las.
+das planejadas, na spec da F03, até o snapshot recebê-las.
 
 | Método e caminho | Situação | Comportamento |
 | --- | --- | --- |
 | `GET /v1/channels` | existe | Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome |
 | `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal"). Com `type: private_channel`, cria o Canal privado e grava só a participação de quem cria, sem o lock das participações |
-| `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança" |
+| `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança"; traz a `participant_count`, em toda Conversa |
+| `GET /v1/conversations/:id/participants` | existe | Os Participantes da Conversa, em ordem de nome, conferindo a participação de quem pede; o 404 segue "Segurança" |
 | `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico) |
 | `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência" |
 
@@ -450,7 +451,7 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | --- | --- | --- | --- | --- |
 | `/entrar` | Público; quem tem Sessão vai para `/` | — | Entrar com e-mail e senha | existe |
 | `/` | Sessão | A Pessoa da Sessão (`GET /v1/me`) e os Canais (`GET /v1/channels`) | Redireciona para o `#geral`; sem ele, mostra a casca vazia. Trocar a senha (diálogo pelo menu do usuário); Sair | existe |
-| `/canais/<id>` | Sessão | A Conversa (`GET /v1/conversations/:id`) e os Canais da barra lateral (`GET /v1/channels`) | Abrir Canal pela barra lateral | existe |
+| `/canais/<id>` | Sessão | A Conversa (`GET /v1/conversations/:id`) e os Canais da barra lateral (`GET /v1/channels`); no Canal privado, os Participantes (`GET /v1/conversations/:id/participants`) | Abrir Canal pela barra lateral; no Canal privado, abrir "Participantes de #nome" pela contagem do cabeçalho | existe |
 | A definir | Sessão | Histórico da conversa | Enviar, editar, apagar, citar; "digitando"; botões de resposta pronta | a detalhar |
 | A definir (lateral) | Sessão | Conversas, com não lidas e menções; a seção Canais entra na F02, e as não lidas e menções na F06 | Abrir conversa | a detalhar |
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |

@@ -12,7 +12,7 @@ import {
 } from './channel-name.js';
 import { type ChannelType, Conversation } from './conversation.entity.js';
 import { ChannelNameTakenError, ConversationNotFoundError } from './conversations.errors.js';
-import { ConversationsRepository } from './conversations.repository.js';
+import { ConversationsRepository, type ConversationWithCount, type Participant } from './conversations.repository.js';
 
 @Injectable()
 export class ConversationsService {
@@ -90,15 +90,24 @@ export class ConversationsService {
   }
 
   /**
-   * A Conversa, se a Pessoa participa dela. O id malformado nem chega ao banco e recebe o mesmo
-   * erro da Conversa inexistente.
+   * A Conversa, com o número de Participantes, se a Pessoa participa dela. O id malformado nem
+   * chega ao banco e recebe o mesmo erro da Conversa inexistente.
    */
-  async getConversation(id: string, personId: string): Promise<Conversation> {
-    const conversation = isUUID(id) ? await this.conversations.findParticipatedById(id, personId) : null;
-    if (!conversation) {
+  async getConversation(id: string, personId: string): Promise<ConversationWithCount> {
+    const found = isUUID(id) ? await this.conversations.findParticipatedById(id, personId) : null;
+    if (!found) {
       throw new ConversationNotFoundError();
     }
-    return conversation;
+    return found;
+  }
+
+  /**
+   * Os Participantes da Conversa, em ordem de nome, se a Pessoa participa dela; senão, o mesmo
+   * erro da Conversa inexistente.
+   */
+  async listParticipants(id: string, personId: string): Promise<Participant[]> {
+    await this.assertParticipant(id, personId);
+    return this.conversations.listParticipants(id);
   }
 
   /**

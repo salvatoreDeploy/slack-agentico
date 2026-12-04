@@ -47,3 +47,39 @@ Steps:
 2. Com a Sessão da `person`, abrir o endereço dele.
 
 Expected: a Conversa não encontrada, e o nome do Canal fora da barra lateral.
+
+## 2. Participantes do Canal privado (F03-T03)
+
+### 2.1 ver-participantes
+
+**File:** `e2e/03-canais-privados/ver-participantes.spec.ts`
+
+Steps:
+1. Criar, pela fixture `privateChannel`, um Canal privado da `person` e da `otherPerson`, e abri-lo.
+2. Clicar no botão da contagem, no cabeçalho.
+3. Rodar o `@axe-core/playwright` com o diálogo aberto.
+
+Expected: no passo 1, o botão "2 participantes", com o número 2; no passo 2, o diálogo
+"Participantes de #<nome>", com "Ana Teste (você)" e "Bruno Outro", nessa ordem e com o @usuário,
+sem o botão "Convidar pessoas"; no passo 3, nenhuma violação.
+
+### 2.2 ver-participantes-pelo-teclado
+
+**File:** `e2e/03-canais-privados/ver-participantes-pelo-teclado.spec.ts`
+
+Steps:
+1. Abrir o Canal privado da fixture e levar o foco ao botão da contagem com Tab.
+2. Apertar Enter.
+3. Apertar Esc.
+
+Expected: no passo 2, o diálogo aberto; no passo 3, o diálogo fechado e o foco de volta no botão da
+contagem.
+
+### 2.3 canal-publico-sem-contagem
+
+**File:** `e2e/03-canais-privados/canal-publico-sem-contagem.spec.ts`
+
+Steps:
+1. Abrir o Canal da fixture `testChannel`.
+
+Expected: o cabeçalho sem o botão da contagem de Participantes.

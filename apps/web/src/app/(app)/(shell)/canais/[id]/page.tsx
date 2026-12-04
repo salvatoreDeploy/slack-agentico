@@ -2,10 +2,17 @@ import { SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChannelConversation } from "../../../../components/channel-conversation";
+import { ChannelParticipants } from "../../../../components/channel-participants";
 import { ConversationHeader } from "../../../../components/conversation-header";
 import { ConversationIntro } from "../../../../components/conversation-intro";
 import { EmptyState } from "../../../../components/empty-state";
-import { getConversation, getMe, listMessages } from "../../../../services/chat-api";
+import {
+  getConversation,
+  getMe,
+  listMessages,
+  listParticipants,
+  type ParticipantsResult,
+} from "../../../../services/chat-api";
 import { HOME_PATH } from "../../../../utils/return-path";
 import { redirectToExpiredSession } from "../../../../utils/session-redirect";
 import { sessionToken } from "../../../../utils/session-token";
@@ -16,18 +23,42 @@ export async function generateMetadata({ params }: PageProps<"/canais/[id]">): P
 }
 
 /**
+ * Os Participantes, só no Canal privado, lidos logo depois da Conversa, sem esperar o histórico
+ * nem a Pessoa da Sessão; no Canal público, `null`. O `cache()` do `getConversation` reaproveita a
+ * chamada da página.
+ */
+async function participantsOf(token: string, id: string): Promise<ParticipantsResult | null> {
+  const result = await getConversation(token, id);
+  if (result.status !== "ok" || result.conversation.type !== "private_channel") {
+    return null;
+  }
+  return listParticipants(token, id);
+}
+
+/**
  * O Canal: o cabeçalho, o histórico com o começo do Canal e o composer (spec da F02, "BFF e
- * telas"). Uma Conversa que a API não mostra (id malformado, inexistente ou sem participação) vira
- * o estado "Conversa não encontrada", dentro da casca.
+ * telas"); no Canal privado, a contagem de Participantes no cabeçalho (spec da F03). Uma Conversa
+ * que a API não mostra (id malformado, inexistente ou sem participação) vira o estado "Conversa
+ * não encontrada", dentro da casca.
  */
 export default async function ChannelPage({ params }: PageProps<"/canais/[id]">) {
   const { id } = await params;
   const token = (await sessionToken()) ?? "";
-  const [result, page, me] = await Promise.all([getConversation(token, id), listMessages(token, id), getMe(token)]);
-  if (result.status === "unauthenticated" || page.status === "unauthenticated" || me.status === "unauthenticated") {
+  const [result, page, me, participants] = await Promise.all([
+    getConversation(token, id),
+    listMessages(token, id),
+    getMe(token),
+    participantsOf(token, id),
+  ]);
+  if (
+    result.status === "unauthenticated" ||
+    page.status === "unauthenticated" ||
+    me.status === "unauthenticated" ||
+    participants?.status === "unauthenticated"
+  ) {
     return redirectToExpiredSession();
   }
-  if (result.status === "not_found" || page.status === "not_found") {
+  if (result.status === "not_found" || page.status === "not_found" || participants?.status === "not_found") {
     return (
       <div className="flex flex-1 items-center justify-center">
         <EmptyState
@@ -46,7 +77,21 @@ export default async function ChannelPage({ params }: PageProps<"/canais/[id]">)
   const { conversation } = result;
   return (
     <>
-      <ConversationHeader name={conversation.name} description={conversation.description} type={conversation.type} />
+      <ConversationHeader
+        name={conversation.name}
+        description={conversation.description}
+        type={conversation.type}
+        actions={
+          participants?.status === "ok" && (
+            <ChannelParticipants
+              channelName={conversation.name}
+              count={conversation.participant_count}
+              participants={participants.participants}
+              viewerId={me.person.id}
+            />
+          )
+        }
+      />
       <ChannelConversation
         key={conversation.id}
         conversationId={conversation.id}
