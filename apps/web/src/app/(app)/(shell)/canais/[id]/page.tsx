@@ -5,6 +5,7 @@ import { ChannelConversation } from "../../../../components/channel-conversation
 import { ChannelParticipants } from "../../../../components/channel-participants";
 import { ConversationHeader } from "../../../../components/conversation-header";
 import { ConversationIntro } from "../../../../components/conversation-intro";
+import { CreatedChannelInvite } from "../../../../components/created-channel-invite";
 import { EmptyState } from "../../../../components/empty-state";
 import {
   getConversation,
@@ -13,6 +14,7 @@ import {
   listParticipants,
   type ParticipantsResult,
 } from "../../../../services/chat-api";
+import { INVITE_ON_CREATE_PARAM } from "../../../../utils/conversation-path";
 import { HOME_PATH } from "../../../../utils/return-path";
 import { redirectToExpiredSession } from "../../../../utils/session-redirect";
 import { sessionToken } from "../../../../utils/session-token";
@@ -37,12 +39,14 @@ async function participantsOf(token: string, id: string): Promise<ParticipantsRe
 
 /**
  * O Canal: o cabeçalho, o histórico com o começo do Canal e o composer (spec da F02, "BFF e
- * telas"); no Canal privado, a contagem de Participantes no cabeçalho (spec da F03). Uma Conversa
+ * telas"); no Canal privado, a contagem de Participantes no cabeçalho e, com `?convidar=1`, logo
+ * depois de criar, "Convidar pessoas" no modo de criação (spec da F03). Uma Conversa
  * que a API não mostra (id malformado, inexistente ou sem participação) vira o estado "Conversa
  * não encontrada", dentro da casca.
  */
-export default async function ChannelPage({ params }: PageProps<"/canais/[id]">) {
+export default async function ChannelPage({ params, searchParams }: PageProps<"/canais/[id]">) {
   const { id } = await params;
+  const isJustCreated = (await searchParams)[INVITE_ON_CREATE_PARAM] === "1";
   const token = (await sessionToken()) ?? "";
   const [result, page, me, participants] = await Promise.all([
     getConversation(token, id),
@@ -93,6 +97,9 @@ export default async function ChannelPage({ params }: PageProps<"/canais/[id]">)
           )
         }
       />
+      {isJustCreated && conversation.type === "private_channel" && (
+        <CreatedChannelInvite conversationId={conversation.id} channelName={conversation.name} />
+      )}
       <ChannelConversation
         key={conversation.id}
         conversationId={conversation.id}

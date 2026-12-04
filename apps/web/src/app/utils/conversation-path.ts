@@ -5,3 +5,11 @@ export const GENERAL_CHANNEL_NAME = "geral";
 export function channelPath(id: string): string {
   return `/canais/${id}`;
 }
+
+/** O parâmetro que abre "Convidar pessoas" no modo de criação (spec da F03, "BFF e telas"). */
+export const INVITE_ON_CREATE_PARAM = "convidar";
+
+/** O endereço do Canal privado logo depois de criado, que abre "Convidar pessoas" em seguida. */
+export function createdChannelPath(id: string): string {
+  return `${channelPath(id)}?${INVITE_ON_CREATE_PARAM}=1`;
+}
