@@ -15,6 +15,8 @@ test.describe("Criar Canal privado", () => {
     await privateSwitch.click();
 
     await dialog.getByRole("button", { name: "Criar canal" }).click();
+    // O Canal privado abre "Convidar pessoas" em seguida (F03-T06); "Pular" volta à página do Canal.
+    await page.getByRole("dialog", { name: `Convidar pessoas para #${name}` }).getByRole("button", { name: "Pular" }).click();
 
     await expectChannel(page, name);
     await expect(privateChannelLink(page, name)).toHaveAttribute("aria-current", "page");

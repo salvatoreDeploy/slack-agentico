@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createChannel as requestCreateChannel } from "../services/chat-api";
 import { normalizeChannelName } from "../utils/channel-name";
-import { channelPath } from "../utils/conversation-path";
+import { channelPath, createdChannelPath } from "../utils/conversation-path";
 import {
   CREATE_CHANNEL_FIELD_MESSAGES,
   readCreateChannelFields,
@@ -43,7 +43,10 @@ export async function createChannel(_previous: CreateChannelState, formData: For
   switch (result.status) {
     case "created":
       revalidatePath("/", "layout");
-      redirect(channelPath(result.channel.id));
+      // O Canal privado abre "Convidar pessoas" em seguida, no modo de criação (spec da F03).
+      redirect(
+        result.channel.type === "private_channel" ? createdChannelPath(result.channel.id) : channelPath(result.channel.id),
+      );
     case "name_taken":
       return { fieldErrors: { name: CREATE_CHANNEL_FIELD_MESSAGES.nameTaken(normalizeChannelName(fields.name)) } };
     case "unauthenticated":

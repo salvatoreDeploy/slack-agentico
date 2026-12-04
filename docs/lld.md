@@ -467,7 +467,7 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir | Sessão | Perfil próprio e de outras pessoas | Editar o próprio perfil e a presença | a detalhar |
 | A definir | Sessão | Busca de pessoas | Abrir conversa direta | a detalhar |
 | Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe |
-| Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação, logo depois de criar o Canal, entra com a F03-T06 | existe; o modo de criação, planejado |
+| Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação abre sozinho logo depois de criar o Canal privado: a ação de criar leva a `/canais/<id>?convidar=1`, e a página abre o diálogo com "Pular" no lugar de "Cancelar" e tira o parâmetro do endereço quando ele fecha | existe |
 | A definir | Sessão; conectar e desconectar só para administrador | Agentes e estado de conexão | Conectar e desconectar agente | a detalhar |
 
 O endereço de uma Conversa leva o id dela, e não o nome, para o nome de um Canal privado não

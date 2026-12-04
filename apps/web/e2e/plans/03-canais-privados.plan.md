@@ -29,9 +29,10 @@ Steps:
 1. Abrir "Criar canal" pela barra lateral.
 2. Preencher o nome da fixture `createdChannelName`, ligar "Tornar privado" e clicar em "Criar
    canal".
+3. Clicar em "Pular" no diálogo de Convite que abre em seguida (F03-T06).
 
 Expected: no passo 1, o Switch "Tornar privado" desligado, com a explicação "Só pessoas convidadas
-veem e participam de um canal privado."; no passo 2, a página do Canal novo, a linha dele
+veem e participam de um canal privado."; no passo 3, a página do Canal novo, a linha dele
 selecionada na barra lateral com o cadeado ("Canal privado" no nome acessível), o cadeado no
 cabeçalho e o `#geral` ainda na lista.
 
@@ -43,9 +44,12 @@ Steps:
 1. Levar o foco a "Adicionar canal" com Tab e apertar Enter.
 2. Digitar o nome, levar o foco ao Switch com Tab e apertar Espaço.
 3. Levar o foco a "Criar canal" com Tab e apertar Enter.
+4. No diálogo de Convite que abre em seguida, levar o foco a "Pular" com Tab e apertar Enter
+   (F03-T06).
 
-Expected: no passo 2, o Switch ligado; no passo 3, a página do Canal novo, com a linha privada na
-barra lateral.
+Expected: no passo 2, o Switch ligado; no passo 3, o foco no campo de busca do Convite; no passo 4,
+o diálogo fechado, o endereço sem o `?convidar=1`, a página do Canal novo, com a linha privada na
+barra lateral, e o foco no campo de Mensagem.
 
 ### 1.3 canal-privado-invisivel-para-quem-nao-participa
 
@@ -214,3 +218,30 @@ Steps:
 2. Rodar o `@axe-core/playwright`.
 
 Expected: no passo 2, nenhuma violação, com a ficha e o resultado "Participante" na tela.
+
+## 5. Convidar logo depois de criar (F03-T06)
+
+### 5.1 criar-e-convidar
+
+**File:** `e2e/03-canais-privados/criar-e-convidar.spec.ts`
+
+Steps:
+1. Criar um Canal privado pela tela, com o nome da fixture `createdChannelName`.
+2. No diálogo de Convite que abre em seguida, escolher a `otherPerson` e clicar em "Convidar".
+
+Expected: no passo 1, o endereço com `?convidar=1` e o diálogo "Convidar pessoas para #<nome>",
+com "Só quem está no canal vê as mensagens dele.", sem o aviso de histórico, e com "Pular" no lugar
+de "Cancelar"; no passo 2, o diálogo fechado, o endereço sem o parâmetro, a contagem "2
+participantes" e o Aviso "@<person> convidou @<otherPerson>" como único item do histórico, logo
+depois do começo do Canal.
+
+### 5.2 criar-e-pular
+
+**File:** `e2e/03-canais-privados/criar-e-pular.spec.ts`
+
+Steps:
+1. Criar um Canal privado pela tela.
+2. Clicar em "Pular" no diálogo de Convite.
+
+Expected: no passo 2, o diálogo fechado, o endereço sem o parâmetro, a contagem "1 participante" e
+o histórico sem nenhum item.

@@ -5,6 +5,9 @@ import { useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
 import { cn } from "../utils/cn";
 import { countGraphemes } from "../utils/graphemes";
 
+/** O id do campo de Mensagem, para quem precisa levar o foco a ele, como o modo de criação do Convite. */
+export const MESSAGE_COMPOSER_ID = "message-composer";
+
 /** `tamanho da Mensagem`, em grafemas (LLD, "Valores e configuração"). */
 const MESSAGE_MAX_LENGTH = 4000;
 
@@ -53,6 +56,7 @@ export function MessageComposer({ channelName, onSend, inputRef }: MessageCompos
       <div className="flex flex-col rounded-card border border-border-strong bg-surface focus-within:border-fg-muted">
         <textarea
           ref={inputRef}
+          id={MESSAGE_COMPOSER_ID}
           aria-label={`Mensagem para #${channelName}`}
           placeholder={`Mensagem para #${channelName}`}
           rows={1}

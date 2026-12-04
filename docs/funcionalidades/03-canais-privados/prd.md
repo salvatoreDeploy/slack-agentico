@@ -110,7 +110,8 @@ depender do mouse.
 - Na busca de Pessoas, as setas percorrem os resultados, Enter escolhe, e as escolhas podem ser
   tiradas pelo teclado.
 - "Convidar pessoas", "Pular" e a lista de Participantes abrem e fecham pelo teclado (Esc fecha), e o foco
-  volta ao botão que os abriu.
+  volta ao botão que os abriu. No diálogo que abre logo depois de criar o Canal, o foco vai ao campo
+  de Mensagem.
 - Os textos e os avisos da tela estão em português do Brasil.
 
 ### O que não é objetivo
