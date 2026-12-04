@@ -1,6 +1,6 @@
 # 04: Aviso no histórico e Convite na API
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** a API grava o Convite e o Aviso no histórico, e o Canal mostra o Aviso ("@ana
 convidou @bruno e @carla") entre as Mensagens, na ordem em que aconteceu. Um Aviso com uma Pessoa

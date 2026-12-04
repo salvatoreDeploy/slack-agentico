@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-03 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-04 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -92,7 +92,8 @@ Os módulos das outras funcionalidades entram com elas.
 | `sessions` | Login, limite de tentativas, validação, renovação e revogação da Sessão ("Sessão e login"); o guard global que exige Sessão, com o decorator `@Public()` nas rotas abertas | existe |
 | `accounts` | O comando de contas, fora do HTTP | existe, com as operações `create`, `reset-password`, `revoke-sessions` e `purge-expired-sessions` |
 | `conversations` | Conversas, Canais e participação: lista os Canais da Pessoa, lê uma Conversa conferindo a participação e grava as participações | existe |
-| `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe |
+| `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe. Alteração `planejada` (F03): grava e lê o Aviso no histórico |
+| `invites` | O Convite a um Canal privado: confere quem convida e o Canal, e grava as participações pelo `conversations` e o Aviso no histórico pelo `messages`, na mesma transação; fica fora dos dois para não haver ciclo entre eles | planejada |
 
 ### Integrações externas
 
@@ -179,6 +180,10 @@ novas tentativas e idempotência").
   Se o par já existe em outra conversa, a API recusa com 409 `client_message_id_conflict` e não
   grava nada, em vez de devolver a mensagem de outra conversa; só um cliente com defeito repete o
   identificador entre conversas.
+- **Convite** (`planejada`, F03): a inserção das participações ignora o par que já existe e
+  devolve só os pares gravados, e o Aviso no histórico lista só essas Pessoas. Sem par novo, nada
+  é gravado. Dois Convites simultâneos com a mesma Pessoa deixam um Aviso só com ela, porque o
+  segundo espera o primeiro no índice da participação e encontra o par já gravado.
 - **Ação de bot:** unicidade em (identificador de pedido, tipo de ação). Tipos: resposta, pergunta
   ao usuário, aviso de início, entrega do PDF, criação de tarefa delegada. A repetição devolve o que já foi
   gravado, sem nova mensagem, tarefa delegada ou notificação.
@@ -277,7 +282,7 @@ exigem estão em "Conceitos transversais de implementação", seção "Concorrê
 | Chat | Tentativas de login | planejada; forma na spec da F01 |
 | Chat | Conversas (Canal público, Canal privado, Conversa direta), numa tabela com tipo ([ADR 0025](adr/0025-conversas-numa-tabela-com-tipo.md)) | existe, com os tipos `public_channel` e `private_channel` (schema nas migrações); a Conversa direta entra com a F04 |
 | Chat | Participação de Pessoa em Conversa | existe (schema nas migrações) |
-| Chat | Mensagens (autor pessoa ou bot, citação, marca "dados de negócio") | existe, com o autor Pessoa (schema nas migrações). O autor Bot, a citação e a marca entram com as F10, F07 e F13 |
+| Chat | Mensagens (autor pessoa ou bot, citação, marca "dados de negócio") | existe, com o autor Pessoa (schema nas migrações). O autor Bot, a citação e a marca entram com as F10, F07 e F13. Alteração `planejada` (F03): a mesma tabela guarda o Aviso no histórico, com o tipo `kind` (`text` ou `invite`) e o `notice` ([ADR 0026](adr/0026-aviso-no-historico-na-tabela-das-mensagens.md)); forma na spec da F03, "Aviso no histórico" |
 | Chat | Menções | a detalhar |
 | Chat | Última leitura e contadores por pessoa e conversa | a detalhar |
 | Chat | Notificações | a detalhar |
@@ -299,7 +304,11 @@ gravada de todas as Pessoas, e criar um Canal público ou uma conta grava as par
 transação ([ADR 0024](adr/0024-participacao-gravada-em-canal-publico.md)); o nome do Canal é
 único entre os Canais; um Bot não tem participação. O Canal privado tem só a participação de quem
 o criou e de quem foi convidado, e criar uma conta não grava a participação da Pessoa nova nele; o
-Convite entra com a F03.
+Convite entra com a F03. Alteração `planejada` (F03): o Convite grava as participações que
+faltam e o Aviso no histórico na mesma transação. O Aviso guarda quem convidou e quem foi
+convidado sem chave estrangeira, e apagar uma dessas Pessoas não apaga o Aviso
+([ADR 0026](adr/0026-aviso-no-historico-na-tabela-das-mensagens.md)). As leituras que valem só
+para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) filtram pelo tipo `text`.
 
 ## 5. Interfaces
 
@@ -349,8 +358,9 @@ das planejadas, na spec da F03, até o snapshot recebê-las.
 | `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal"). Com `type: private_channel`, cria o Canal privado e grava só a participação de quem cria, sem o lock das participações |
 | `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança"; traz a `participant_count`, em toda Conversa |
 | `GET /v1/conversations/:id/participants` | existe | Os Participantes da Conversa, em ordem de nome, conferindo a participação de quem pede; o 404 segue "Segurança" |
-| `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico) |
-| `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência" |
+| `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico). Alteração `planejada` (F03): os itens ganham `kind`, e o Aviso no histórico entra na mesma ordem, com quem convidou e quem foi convidado |
+| `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência". Alteração `planejada` (F03): a resposta ganha `kind: text` |
+| `POST /v1/conversations/:id/participants` | planejada | O Convite a um Canal privado: grava as participações que faltam e o Aviso no histórico; a repetição segue "Concorrência e idempotência" |
 
 ## 6. Estados e regras
 
@@ -531,6 +541,7 @@ atualiza esse cache direto, sem nova requisição.
 | Tamanho do nome do Canal | De 1 a 80 caracteres, depois da normalização | API do chat | Constante |
 | Tamanho da descrição do Canal | Até 250 caracteres | API do chat | Constante |
 | Tamanho da Mensagem | De 1 a 4.000 caracteres, depois do corte das pontas | API do chat | Constante |
+| Tamanho do Convite | De 1 a 50 Pessoas por pedido; barra um pedido enorme numa transação só | API do chat | Constante |
 | Tamanho do corpo da requisição | Até 256 KB de JSON; cobre o `tamanho da Mensagem` com grafemas de até 28 bytes, como as bandeiras. Acima dele, 413 `payload_too_large` | API do chat | Constante |
 
 **Variáveis de ambiente**
@@ -649,6 +660,7 @@ falharia em produção.
 | [0023](adr/0023-limite-de-login-por-email.md) | Limite de tentativas de login só pelo e-mail | aceita |
 | [0024](adr/0024-participacao-gravada-em-canal-publico.md) | Participação gravada de todas as Pessoas em cada Canal público | aceita |
 | [0025](adr/0025-conversas-numa-tabela-com-tipo.md) | Canais e Conversas diretas numa tabela só, com tipo | aceita |
+| [0026](adr/0026-aviso-no-historico-na-tabela-das-mensagens.md) | Aviso no histórico na tabela das Mensagens, com tipo | aceita |
 
 As decisões que mudam o desenho estão no HLD, seção 10.
 
