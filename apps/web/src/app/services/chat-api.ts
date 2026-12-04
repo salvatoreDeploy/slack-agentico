@@ -254,6 +254,68 @@ export async function listParticipants(token: string, id: string): Promise<Parti
   }
 }
 
+/** Uma Pessoa achada pela busca do Convite, como `GET /v1/people` a devolve. */
+export interface PersonSearchResult extends Participant {
+  is_participant: boolean;
+}
+
+export type SearchPeopleResult =
+  | { status: "ok"; people: PersonSearchResult[] }
+  | { status: "unauthenticated" }
+  /** Rede, 5xx ou uma recusa da API: o diálogo mostra a falha da busca. */
+  | { status: "unavailable" };
+
+/**
+ * A busca de Pessoas do Convite: `GET /v1/people?q=&conversation_id=` (spec da F03, "Busca de
+ * Pessoas"). Nunca lança; a Server Action traduz o resultado.
+ */
+export async function searchPeople(token: string, conversationId: string, term: string): Promise<SearchPeopleResult> {
+  const query = new URLSearchParams({ q: term, conversation_id: conversationId });
+  let response: Response;
+  try {
+    response = await getWithSession(`/v1/people?${query.toString()}`, token);
+  } catch {
+    return { status: "unavailable" };
+  }
+  if (response.status === 200) {
+    const body = (await response.json()) as { people: PersonSearchResult[] };
+    return { status: "ok", people: body.people };
+  }
+  return response.status === 401 ? { status: "unauthenticated" } : { status: "unavailable" };
+}
+
+export type InvitePeopleResult =
+  | { status: "invited" }
+  | { status: "unauthenticated" }
+  /** Rede, 5xx ou uma recusa da API, como uma Pessoa apagada no caminho: a falha ao convidar. */
+  | { status: "failed" };
+
+/**
+ * O Convite: `POST /v1/conversations/:id/participants`. O 201, com o Aviso, e o 200, com todos já
+ * participando, são o mesmo sucesso para a tela. Nunca lança.
+ */
+export async function invitePeople(
+  token: string,
+  conversationId: string,
+  personIds: string[],
+): Promise<InvitePeopleResult> {
+  let response: Response;
+  try {
+    response = await fetch(url(`/v1/conversations/${encodeURIComponent(conversationId)}/participants`), {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: `${SESSION_COOKIE}=${token}` },
+      body: JSON.stringify({ person_ids: personIds }),
+      cache: "no-store",
+    });
+  } catch {
+    return { status: "failed" };
+  }
+  if (response.status === 200 || response.status === 201) {
+    return { status: "invited" };
+  }
+  return response.status === 401 ? { status: "unauthenticated" } : { status: "failed" };
+}
+
 /** Uma Mensagem, como a API do chat a devolve, com o nome atual do autor. */
 export interface Message {
   id: string;

@@ -486,3 +486,52 @@ export async function failCreateChannel(page: Page): Promise<void> {
 export function participantsButton(page: Page): Locator {
   return page.getByRole("button", { name: /^\d+ participantes?$/ });
 }
+
+/** O diálogo de Convite do Canal, pelo título. */
+export function inviteDialog(page: Page, channel: TestChannel): Locator {
+  return page.getByRole("dialog", { name: `Convidar pessoas para #${channel.name}` });
+}
+
+/** Abre a lista de Participantes pela contagem e, nela, "Convidar pessoas". */
+export async function openInvite(page: Page, channel: TestChannel): Promise<Locator> {
+  await participantsButton(page).click();
+  await page.getByRole("dialog", { name: `Participantes de #${channel.name}` }).getByRole("button", { name: "Convidar pessoas" }).click();
+  const dialog = inviteDialog(page, channel);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** O campo de busca do diálogo de Convite. */
+export function inviteSearch(dialog: Locator): Locator {
+  return dialog.getByRole("combobox", { name: "Buscar pessoas" });
+}
+
+/** Os resultados da busca do diálogo de Convite. */
+export function inviteResults(dialog: Locator): Locator {
+  return dialog.getByRole("listbox", { name: "Pessoas encontradas" }).getByRole("option");
+}
+
+/** Busca a Pessoa pelo @usuário, que é único, e a escolhe pelo clique. */
+export async function choosePerson(dialog: Locator, person: TestPerson): Promise<void> {
+  await inviteSearch(dialog).fill(person.username);
+  const option = inviteResults(dialog).filter({ hasText: `@${person.username}` });
+  await expect(option).toHaveCount(1);
+  await option.click();
+  await expect(dialog.getByRole("button", { name: `Tirar ${person.name}` })).toBeVisible();
+}
+
+/**
+ * Intercepta as Server Actions do diálogo de Convite no Canal. A busca e o Convite vão ao mesmo
+ * endereço, e o corpo os separa: o do Convite leva os ids das Pessoas numa lista.
+ */
+export async function routeInviteActions(
+  page: Page,
+  channel: TestChannel,
+  handlers: { search?: (route: Route) => Promise<void>; invite?: (route: Route) => Promise<void> },
+): Promise<void> {
+  await routeSend(page, channel, async (route) => {
+    const isInvite = (route.request().postData() ?? "").includes('",["');
+    const handle = isInvite ? handlers.invite : handlers.search;
+    await (handle ? handle(route) : route.continue());
+  });
+}

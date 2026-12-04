@@ -1,5 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
-import { queryTestDatabase } from './test-database.js';
+import { queryTestDatabase, queryUnderParticipationsLock } from './test-database.js';
 
 export interface ChannelRow {
   id: string;
@@ -36,5 +36,5 @@ export async function insertChannel(
 
 /** Apaga o Canal que o teste criou; as participações e as Mensagens dele vão junto. */
 export async function deleteChannel(id: string): Promise<void> {
-  await queryTestDatabase('DELETE FROM conversations WHERE id = $1', [id]);
+  await queryUnderParticipationsLock('DELETE FROM conversations WHERE id = $1', [id]);
 }

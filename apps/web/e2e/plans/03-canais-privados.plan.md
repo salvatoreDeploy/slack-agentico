@@ -13,6 +13,11 @@ este plano é dono dos passos de cada cenário. Cada tarefa de tela acrescenta o
   `removePerson`.
 - `insertInviteNotice`: grava o Aviso no histórico de um Convite direto no banco, com a data
   opcional.
+- `openInvite`, `inviteSearch`, `inviteResults` e `choosePerson`: abrem o diálogo de Convite pela
+  lista de Participantes, buscam e escolhem uma Pessoa pelo @usuário, que é único entre os testes
+  em paralelo.
+- `routeInviteActions`: intercepta as Server Actions da busca e do Convite, separadas pelo corpo da
+  chamada (o do Convite leva a lista de ids).
 
 ## 1. Criar Canal privado (F03-T02)
 
@@ -65,7 +70,7 @@ Steps:
 
 Expected: no passo 1, o botão "2 participantes", com o número 2; no passo 2, o diálogo
 "Participantes de #<nome>", com "Ana Teste (você)" e "Bruno Outro", nessa ordem e com o @usuário,
-sem o botão "Convidar pessoas"; no passo 3, nenhuma violação.
+e o botão "Convidar pessoas" (sem ele até a F03-T05); no passo 3, nenhuma violação.
 
 ### 2.2 ver-participantes-pelo-teclado
 
@@ -115,3 +120,97 @@ Steps:
 2. Apagar a `extraPerson` com `removePerson` e abrir o Canal.
 
 Expected: o Aviso "@<person> convidou alguém".
+
+## 4. Convidar pela lista de Participantes (F03-T05)
+
+### 4.1 convidar-pela-lista
+
+**File:** `e2e/03-canais-privados/convidar-pela-lista.spec.ts`
+
+Steps:
+1. Criar um Canal privado só da `person` e abri-lo.
+2. Abrir a lista pela contagem e clicar em "Convidar pessoas".
+3. Buscar o @usuário da própria `person` e clicar no resultado.
+4. Escolher a `otherPerson` e a `extraPerson`, tirar a ficha da `extraPerson` e escolhê-la de novo.
+5. Clicar em "Convidar".
+
+Expected: no passo 1, o botão "1 participante"; no passo 2, o diálogo "Convidar pessoas para
+#<nome>", com "Quem você convidar vê todo o histórico do canal." e o foco no campo de busca; no
+passo 3, o resultado com "Participante", `aria-disabled`, sem ficha; no passo 4, as fichas com
+"Tirar <nome>"; no passo 5, o diálogo fechado, o foco no botão da contagem, que passa a "3
+participantes", e o Aviso "@<person> convidou @<otherPerson> e @<extraPerson>" no histórico.
+
+### 4.2 convidar-busca-espera-e-descarta
+
+**File:** `e2e/03-canais-privados/convidar-busca-espera-e-descarta.spec.ts`
+
+Steps, no primeiro caso:
+1. Abrir o diálogo de Convite e contar as chamadas da Server Action da busca.
+2. Digitar o @usuário da `otherPerson` tecla a tecla, a cada 30 ms.
+
+Expected: o resultado da `otherPerson` e uma chamada só, com o termo inteiro.
+
+Steps, no segundo caso:
+1. Abrir o diálogo de Convite, segurando a primeira chamada da busca.
+2. Buscar o @usuário da `otherPerson` e, com essa busca presa, um termo que não casa com ninguém.
+3. Soltar a primeira chamada.
+
+Expected: "Ninguém encontrado com esse nome ou @usuário." e nenhum resultado, mesmo depois de a
+resposta antiga chegar.
+
+### 4.3 convidar-ninguem-encontrado
+
+**File:** `e2e/03-canais-privados/convidar-ninguem-encontrado.spec.ts`
+
+Steps:
+1. Abrir o diálogo de Convite e buscar um termo que não casa com ninguém.
+
+Expected: "Ninguém encontrado com esse nome ou @usuário." e a lista de resultados escondida.
+
+### 4.4 convidar-falha-ao-convidar
+
+**File:** `e2e/03-canais-privados/convidar-falha-ao-convidar.spec.ts`
+
+Steps:
+1. Abrir o diálogo de Convite e escolher a `otherPerson`.
+2. Segurar a Server Action do Convite e clicar em "Convidar".
+3. Soltar a chamada, que é abortada.
+
+Expected: no passo 2, "Convidar" com `aria-busy`; no passo 3, "Não foi possível convidar as
+pessoas. Tente de novo.", o botão livre e a ficha da `otherPerson` mantida.
+
+### 4.5 pessoa-convidada-ve-o-canal
+
+**File:** `e2e/03-canais-privados/pessoa-convidada-ve-o-canal.spec.ts`
+
+Steps:
+1. Criar um Canal privado só da `person`, com uma Mensagem dela.
+2. Convidar a `otherPerson` pela tela.
+3. Entrar como a `otherPerson` em outro navegador e abrir o Canal pela barra lateral.
+
+Expected: no passo 3, o Canal na barra lateral, e o histórico com a Mensagem anterior e o Aviso.
+
+### 4.6 convidar-pelo-teclado
+
+**File:** `e2e/03-canais-privados/convidar-pelo-teclado.spec.ts`
+
+Steps:
+1. Tab até a contagem e Enter; Tab até "Convidar pessoas" e Enter.
+2. Para a `otherPerson` e a `extraPerson`: digitar o @usuário, Seta para baixo e Enter.
+3. Tab até "Tirar <extraPerson>" e Enter.
+4. Tab até "Convidar" e Enter.
+5. Enter na contagem, Tab até "Convidar pessoas", Enter, e Esc.
+
+Expected: no passo 1, o foco no campo de busca; no passo 2, as duas fichas; no passo 3, só a ficha
+da `otherPerson`; no passo 4, o diálogo fechado, o foco na contagem e o Aviso com a `otherPerson`;
+no passo 5, o diálogo fechado e o foco de volta à contagem.
+
+### 4.7 acessibilidade-dialogo-convidar
+
+**File:** `e2e/03-canais-privados/acessibilidade-dialogo-convidar.spec.ts`
+
+Steps:
+1. Abrir o diálogo de Convite, escolher a `otherPerson` e buscar o @usuário da `person`.
+2. Rodar o `@axe-core/playwright`.
+
+Expected: no passo 2, nenhuma violação, com a ficha e o resultado "Participante" na tela.

@@ -5,7 +5,15 @@ import { App } from 'supertest/types.js';
 import { createPerson, login, sessionCookie } from './support/auth-routes.js';
 import { insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
-import { closeTestDatabase } from './support/test-database.js';
+import { closeTestDatabase, queryTestDatabase } from './support/test-database.js';
+
+async function countParticipations(conversationId: string): Promise<number> {
+  const [row] = await queryTestDatabase<{ count: number }>(
+    'SELECT COUNT(*)::int AS count FROM participations WHERE conversation_id = $1',
+    [conversationId],
+  );
+  return row.count;
+}
 
 interface ChannelBody {
   id: string;
@@ -83,13 +91,21 @@ describe('GET /v1/conversations/:id (e2e)', () => {
     const token = await login(app, person);
     const other = await createPerson(app);
     const channel = await insertChannel({ participants: [person.id, other.id] });
+    const countBefore = await countParticipations(channel.id);
 
     const response = await request(app.getHttpServer())
       .get(`/v1/conversations/${channel.id}`)
       .set('Cookie', sessionCookie(token));
 
+    // Uma conta criada por outra suíte, em paralelo, entra em todo Canal público: a contagem fica
+    // entre a do banco antes e a do banco depois da leitura.
+    const countAfter = await countParticipations(channel.id);
+    const body = response.body as { participant_count: number };
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ id: channel.id, type: 'public_channel', participant_count: 2 });
+    expect(response.body).toMatchObject({ id: channel.id, type: 'public_channel' });
+    expect(countBefore).toBeGreaterThanOrEqual(2);
+    expect(body.participant_count).toBeGreaterThanOrEqual(countBefore);
+    expect(body.participant_count).toBeLessThanOrEqual(countAfter);
   });
 
   it('devolve o Canal com o criador', async () => {

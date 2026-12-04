@@ -18,7 +18,7 @@ export type Participant = Pick<Person, 'id' | 'name' | 'username'>;
  * criação de conta e a criação de Canal o tomam, para nenhuma Pessoa ficar fora de um Canal criado
  * ao mesmo tempo que ela (spec da F02, "Conversas e participação").
  */
-const PUBLIC_CHANNEL_PARTICIPATIONS_LOCK = 2_024_0201;
+export const PUBLIC_CHANNEL_PARTICIPATIONS_LOCK = 2_024_0201;
 
 @Injectable()
 export class ConversationsRepository {

@@ -4,6 +4,14 @@ import { Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
 import { Person } from './person.entity.js';
 
+/** Uma Pessoa achada pela busca, com a marca de quem já participa da Conversa. */
+export interface PersonSearchResult {
+  id: string;
+  name: string;
+  username: string;
+  isParticipant: boolean;
+}
+
 /** Qual única o banco recusou ao gravar a Pessoa, ou `null` se gravou. */
 export type PersonConflict = 'email' | 'username' | null;
 
@@ -22,6 +30,30 @@ export class PeopleRepository {
   /** As Pessoas que existem entre os ids, em qualquer ordem; as que não existem ficam de fora. */
   findByIds(ids: string[]): Promise<Person[]> {
     return ids.length === 0 ? Promise.resolve([]) : this.people.findBy({ id: In(ids) });
+  }
+
+  /**
+   * As Pessoas cujo nome tem uma palavra que começa com o termo, ou cujo @usuário começa com ele,
+   * sem diferenciar maiúsculas e acentos, em ordem de nome e, no empate, de @usuário (spec da F03,
+   * "Busca de Pessoas"). O `\`, o `%` e o `_` do termo valem como texto no `LIKE`. Sem índice: a
+   * consulta varre `people`, porque o `unaccent` não é `IMMUTABLE` e o Workspace é pequeno.
+   */
+  async search(term: string, conversationId: string, limit: number): Promise<PersonSearchResult[]> {
+    const rows: { id: string; name: string; username: string; is_participant: boolean }[] = await this.txHost.tx.query(
+      `SELECT person.id, person.name, person.username,
+              EXISTS (
+                SELECT 1 FROM participations
+                WHERE participations.conversation_id = $2 AND participations.person_id = person.id
+              ) AS is_participant
+       FROM people person, LATERAL (SELECT unaccent(lower($1)) AS prefix) term
+       WHERE unaccent(lower(person.name)) LIKE term.prefix || '%'
+          OR unaccent(lower(person.name)) LIKE '% ' || term.prefix || '%'
+          OR person.username LIKE term.prefix || '%'
+       ORDER BY person.name, person.username
+       LIMIT $3`,
+      [escapeLike(term), conversationId, limit],
+    );
+    return rows.map((row) => ({ id: row.id, name: row.name, username: row.username, isParticipant: row.is_participant }));
   }
 
   async existsByUsername(username: string): Promise<boolean> {
@@ -50,4 +82,9 @@ export class PeopleRepository {
     }
     return (await this.people.existsBy({ email: person.email })) ? 'email' : 'username';
   }
+}
+
+/** O termo com o `\`, o `%` e o `_` escapados, para o `LIKE` os comparar como texto. */
+function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, (character) => `\\${character}`);
 }

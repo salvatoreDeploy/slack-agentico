@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, openChannel, participantsButton, test } from "../fixtures";
 
 test.describe("Participantes do Canal privado", () => {
-  test("a contagem abre a lista em ordem de nome, com (você), sem Convidar pessoas e sem violações do axe-core", async ({
+  test("a contagem abre a lista em ordem de nome, com (você), Convidar pessoas e sem violações do axe-core", async ({
     loggedInPage: page,
     person,
     otherPerson,
@@ -26,7 +26,7 @@ test.describe("Participantes do Canal privado", () => {
       `${person.name} (você)@${person.username}`,
       `${otherPerson.name}@${otherPerson.username}`,
     ]);
-    await expect(dialog.getByRole("button", { name: "Convidar pessoas" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Convidar pessoas" })).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });

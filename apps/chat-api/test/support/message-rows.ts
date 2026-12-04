@@ -1,5 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
-import { queryTestDatabase } from './test-database.js';
+import { queryTestDatabase, queryUnderParticipationsLock } from './test-database.js';
 
 /**
  * Grava `count` Mensagens da Pessoa no Canal, direto no chat_test, na ordem dos corpos `"1"` a
@@ -36,5 +36,5 @@ export async function insertInviteNotice(channelId: string, actorId: string, inv
 
 /** Apaga a Pessoa direto no banco, como só o Operador faz, fora do produto. */
 export async function deletePerson(personId: string): Promise<void> {
-  await queryTestDatabase('DELETE FROM people WHERE id = $1', [personId]);
+  await queryUnderParticipationsLock('DELETE FROM people WHERE id = $1', [personId]);
 }
