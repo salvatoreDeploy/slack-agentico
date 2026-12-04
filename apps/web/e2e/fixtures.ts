@@ -31,6 +31,11 @@ interface Fixtures {
   /** Uma segunda Pessoa, autora das Mensagens "de outra Pessoa", apagada ao fim do teste. */
   otherPerson: TestPerson;
   /**
+   * Uma terceira Pessoa, apagada ao fim do teste, que o teste também pode apagar no meio do cenário
+   * com `removePerson`, como a Pessoa apagada de um Aviso no histórico.
+   */
+  extraPerson: TestPerson;
+  /**
    * Um Canal público com nome único e a participação das Pessoas que já existem, inclusive a da
    * fixture `person`. Os testes de Mensagem escrevem só nele, nunca no `#geral`, porque a suíte roda
    * em paralelo no banco `chat`. Apagá-lo ao fim leva as Mensagens e as participações.
@@ -73,6 +78,12 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
   otherPerson: async ({ database }, provide) => {
     const person = await insertPerson(database, "Bruno Outro");
+    await provide(person);
+    await deletePerson(database, person);
+  },
+
+  extraPerson: async ({ database }, provide) => {
+    const person = await insertPerson(database, "Carla Extra");
     await provide(person);
     await deletePerson(database, person);
   },
@@ -214,6 +225,30 @@ export async function insertMessage(
      VALUES (uuidv7($4::timestamptz - now()), $1, $2, gen_random_uuid(), $3, $4)`,
     [message.channelId, message.authorId, message.body, message.createdAt ?? new Date()],
   );
+}
+
+/**
+ * Grava o Aviso no histórico de um Convite direto no banco, com a data opcional, na ordem do id
+ * como o `insertMessage`.
+ */
+export async function insertInviteNotice(
+  database: pg.Pool,
+  notice: { channelId: string; actorId: string; inviteeIds: string[]; createdAt?: Date },
+): Promise<void> {
+  await database.query(
+    `INSERT INTO messages (id, conversation_id, kind, notice, created_at)
+     VALUES (uuidv7($3::timestamptz - now()), $1, 'invite', $2, $3)`,
+    [
+      notice.channelId,
+      JSON.stringify({ actor_person_id: notice.actorId, invitee_person_ids: notice.inviteeIds }),
+      notice.createdAt ?? new Date(),
+    ],
+  );
+}
+
+/** Apaga a Pessoa no meio do cenário; a fixture que a criou não falha ao apagá-la de novo. */
+export function removePerson(database: pg.Pool, person: TestPerson): Promise<void> {
+  return deletePerson(database, person);
 }
 
 /** Abre um Canal pelo endereço e espera ele ficar pronto. */

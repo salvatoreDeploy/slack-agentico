@@ -11,7 +11,7 @@ import {
   normalizeChannelName,
 } from './channel-name.js';
 import { type ChannelType, Conversation } from './conversation.entity.js';
-import { ChannelNameTakenError, ConversationNotFoundError } from './conversations.errors.js';
+import { ChannelNameTakenError, ConversationNotFoundError, ConversationNotPrivateError } from './conversations.errors.js';
 import { ConversationsRepository, type ConversationWithCount, type Participant } from './conversations.repository.js';
 
 @Injectable()
@@ -118,6 +118,28 @@ export class ConversationsService {
     if (!isUUID(id) || !(await this.conversations.isParticipant(id, personId))) {
       throw new ConversationNotFoundError();
     }
+  }
+
+  /**
+   * Confere que a Pessoa pode convidar para a Conversa: ela participa (senão, o mesmo erro da
+   * Conversa inexistente, antes de revelar o tipo) e a Conversa é um Canal privado.
+   */
+  async assertCanInvite(id: string, personId: string): Promise<void> {
+    const type = isUUID(id) ? await this.conversations.findParticipatedType(id, personId) : null;
+    if (!type) {
+      throw new ConversationNotFoundError();
+    }
+    if (type !== 'private_channel') {
+      throw new ConversationNotPrivateError();
+    }
+  }
+
+  /**
+   * Grava as participações que faltam no Canal e devolve as Pessoas que entraram agora. Quem chama
+   * abre a transação e já conferiu o Canal e as Pessoas.
+   */
+  addParticipants(id: string, personIds: string[]): Promise<Set<string>> {
+    return this.conversations.addParticipants(id, personIds);
   }
 
   /**

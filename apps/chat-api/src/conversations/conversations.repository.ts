@@ -2,7 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import { Person } from '../people/person.entity.js';
-import { CHANNEL_TYPES, Conversation } from './conversation.entity.js';
+import { CHANNEL_TYPES, Conversation, type ConversationType } from './conversation.entity.js';
 
 /** A Conversa com o número de Participantes, lidos na mesma consulta. */
 export interface ConversationWithCount {
@@ -83,6 +83,33 @@ export class ConversationsRepository {
       [conversationId, personId],
     );
     return rows.length > 0;
+  }
+
+  /** O tipo da Conversa, se a Pessoa participa dela; senão, `null`. */
+  async findParticipatedType(id: string, personId: string): Promise<ConversationType | null> {
+    const rows: { type: ConversationType }[] = await this.txHost.tx.query(
+      `SELECT conversation.type FROM conversations conversation
+       JOIN participations participation ON participation.conversation_id = conversation.id
+       WHERE conversation.id = $1 AND participation.person_id = $2`,
+      [id, personId],
+    );
+    return rows[0]?.type ?? null;
+  }
+
+  /**
+   * Grava as participações que faltam e devolve os ids das Pessoas que entraram agora. O par que já
+   * existe é ignorado, e um par gravado ao mesmo tempo por outra transação espera por ela no índice
+   * da chave primária e também fica de fora (LLD, "Concorrência e idempotência").
+   */
+  async addParticipants(conversationId: string, personIds: string[]): Promise<Set<string>> {
+    const rows: { person_id: string }[] = await this.txHost.tx.query(
+      `INSERT INTO participations (conversation_id, person_id)
+       SELECT $1, unnest($2::uuid[])
+       ON CONFLICT DO NOTHING
+       RETURNING person_id`,
+      [conversationId, personIds],
+    );
+    return new Set(rows.map((row) => row.person_id));
   }
 
   /** Grava a participação da Pessoa em todos os Canais públicos; o par repetido é ignorado. */
