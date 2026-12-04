@@ -1,6 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
+import { In } from 'typeorm';
 import { Person } from './person.entity.js';
 
 /** Qual única o banco recusou ao gravar a Pessoa, ou `null` se gravou. */
@@ -16,6 +17,11 @@ export class PeopleRepository {
 
   findByEmail(email: string): Promise<Person | null> {
     return this.people.findOneBy({ email });
+  }
+
+  /** As Pessoas que existem entre os ids, em qualquer ordem; as que não existem ficam de fora. */
+  findByIds(ids: string[]): Promise<Person[]> {
+    return ids.length === 0 ? Promise.resolve([]) : this.people.findBy({ id: In(ids) });
   }
 
   async existsByUsername(username: string): Promise<boolean> {

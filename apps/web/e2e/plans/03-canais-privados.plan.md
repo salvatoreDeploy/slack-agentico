@@ -9,6 +9,10 @@ este plano é dono dos passos de cada cenário. Cada tarefa de tela acrescenta o
 **Fixtures:** as da F02 (`e2e/plans/02-canais-publicos.plan.md`), e mais:
 - `privateChannel`: uma função que cria um Canal privado com nome único `e2e-privado-<id>`, de que
   só as Pessoas passadas participam, gravado direto no banco e apagado ao fim.
+- `extraPerson`: uma terceira Pessoa, "Carla Extra", que o teste pode apagar no meio do cenário com
+  `removePerson`.
+- `insertInviteNotice`: grava o Aviso no histórico de um Convite direto no banco, com a data
+  opcional.
 
 ## 1. Criar Canal privado (F03-T02)
 
@@ -83,3 +87,31 @@ Steps:
 1. Abrir o Canal da fixture `testChannel`.
 
 Expected: o cabeçalho sem o botão da contagem de Participantes.
+
+## 3. Aviso no histórico (F03-T04)
+
+### 3.1 aviso-no-historico
+
+**File:** `e2e/03-canais-privados/aviso-no-historico.spec.ts`
+
+Steps:
+1. Criar, pela fixture `privateChannel`, um Canal privado da `person`, da `otherPerson` e da
+   `extraPerson`, com uma Mensagem de ontem, um Aviso de hoje (a `person` convidou as outras duas) e
+   uma Mensagem depois dele.
+2. Abrir o Canal.
+3. Rodar o `@axe-core/playwright`.
+
+Expected: no passo 2, o histórico com a Mensagem de ontem, o separador "Hoje", o Aviso
+"@<person> convidou @<otherPerson> e @<extraPerson>" numa linha só com esse texto, sem autor, e a
+Mensagem depois do Convite; no passo 3, nenhuma violação.
+
+### 3.2 aviso-com-pessoa-apagada
+
+**File:** `e2e/03-canais-privados/aviso-com-pessoa-apagada.spec.ts`
+
+Steps:
+1. Criar um Canal privado da `person` e da `extraPerson`, com o Aviso de que a `person` convidou a
+   `extraPerson`.
+2. Apagar a `extraPerson` com `removePerson` e abrir o Canal.
+
+Expected: o Aviso "@<person> convidou alguém".

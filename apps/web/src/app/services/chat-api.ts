@@ -258,14 +258,31 @@ export async function listParticipants(token: string, id: string): Promise<Parti
 export interface Message {
   id: string;
   conversation_id: string;
+  kind: "text";
   client_message_id: string;
   author: Pick<Person, "id" | "name" | "username">;
   body: string;
   created_at: string;
 }
 
+/**
+ * O Aviso no histórico de um Convite: quem convidou e quem passou a participar, com `null` no lugar
+ * de uma Pessoa que não existe mais (spec da F03, "Rotas da API do chat").
+ */
+export interface InviteNotice {
+  id: string;
+  conversation_id: string;
+  kind: "invite";
+  created_at: string;
+  actor: Participant | null;
+  invitees: (Participant | null)[];
+}
+
+/** Um item do histórico, pelo `kind`. */
+export type HistoryItem = Message | InviteNotice;
+
 export type MessagePageResult =
-  | { status: "ok"; messages: Message[]; hasMore: boolean }
+  | { status: "ok"; messages: HistoryItem[]; hasMore: boolean }
   | { status: "not_found" }
   | { status: "unauthenticated" };
 
@@ -277,7 +294,7 @@ export async function listMessages(token: string, id: string): Promise<MessagePa
   const response = await getWithSession(`/v1/conversations/${encodeURIComponent(id)}/messages`, token);
   switch (response.status) {
     case 200: {
-      const body = (await response.json()) as { messages: Message[]; has_more: boolean };
+      const body = (await response.json()) as { messages: HistoryItem[]; has_more: boolean };
       return { status: "ok", messages: body.messages, hasMore: body.has_more };
     }
     case 404:

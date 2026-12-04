@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { Message, MESSAGES_AUTHOR_CLIENT_MESSAGE_UNIQUE } from './message.entity.js';
+import { Message, MESSAGES_AUTHOR_CLIENT_MESSAGE_UNIQUE, type TextMessage } from './message.entity.js';
 
 @Injectable()
 export class MessagesRepository {
@@ -12,13 +12,13 @@ export class MessagesRepository {
   }
 
   /**
-   * As `limit` Mensagens mais recentes da Conversa antes de `before`, com o autor, da mais nova para
-   * a mais antiga.
+   * Os `limit` itens mais recentes do histórico antes de `before`, da mais nova para o mais antigo:
+   * as Mensagens com o autor e os Avisos, que não têm autor.
    */
   listNewestFirst(conversationId: string, before: string | undefined, limit: number): Promise<Message[]> {
     const query = this.messages
       .createQueryBuilder('message')
-      .innerJoinAndSelect('message.author', 'author')
+      .leftJoinAndSelect('message.author', 'author')
       .where('message.conversation_id = :conversationId', { conversationId })
       .orderBy('message.id', 'DESC')
       .limit(limit);
@@ -44,8 +44,16 @@ export class MessagesRepository {
     return (raw as unknown[]).length > 0;
   }
 
-  /** A Mensagem já gravada pelo autor com o id gerado no cliente, sem o autor, que quem chama tem. */
-  findByAuthorAndClientId(authorPersonId: string, clientMessageId: string): Promise<Message> {
-    return this.messages.findOneByOrFail({ authorPersonId, clientMessageId });
+  /**
+   * A Mensagem já gravada pelo autor com o id gerado no cliente, sem o autor, que quem chama tem. Só
+   * a Mensagem tem autor e `client_message_id`, então o item achado é sempre `text`.
+   */
+  async findByAuthorAndClientId(authorPersonId: string, clientMessageId: string): Promise<TextMessage> {
+    return (await this.messages.findOneByOrFail({ authorPersonId, clientMessageId })) as TextMessage;
+  }
+
+  /** Grava o Aviso no histórico. O TypeORM devolve as datas que o banco gera na própria entidade. */
+  async insertNotice(notice: Message): Promise<void> {
+    await this.messages.insert(notice);
   }
 }

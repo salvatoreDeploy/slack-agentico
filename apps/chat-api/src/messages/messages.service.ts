@@ -3,8 +3,10 @@ import { v7 as uuidv7 } from 'uuid';
 import { ValidationFailedError } from '../common/errors/validation-failed.error.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { countGraphemes } from '../common/text/graphemes.js';
+import { PeopleService } from '../people/people.service.js';
+import { Person } from '../people/person.entity.js';
 import { ClientMessageIdConflictError } from './messages.errors.js';
-import { Message } from './message.entity.js';
+import { InviteNotice, Message, type TextMessage } from './message.entity.js';
 import { MessagesRepository } from './messages.repository.js';
 
 /** `tamanho da página do histórico` (LLD, "Valores e configuração"). */
@@ -15,12 +17,26 @@ export const MESSAGE_MAX_LENGTH = 4000;
 
 /** O resultado do envio: a Mensagem e se ela foi gravada agora ou já existia. */
 export interface SentMessage {
-  message: Message;
+  message: TextMessage;
   created: boolean;
 }
 
+/**
+ * O Aviso de um Convite, com as Pessoas lidas agora: `null` no lugar de uma que não existe mais
+ * (spec da F03, "Aviso no histórico").
+ */
+export interface InviteNoticeItem {
+  kind: 'invite';
+  notice: Message;
+  actor: Person | null;
+  invitees: (Person | null)[];
+}
+
+/** Um item do histórico: a Mensagem ou o Aviso. */
+export type HistoryItem = { kind: 'text'; message: TextMessage } | InviteNoticeItem;
+
 export interface MessagePage {
-  messages: Message[];
+  items: HistoryItem[];
   hasMore: boolean;
 }
 
@@ -29,6 +45,7 @@ export class MessagesService {
   constructor(
     private readonly messages: MessagesRepository,
     private readonly conversations: ConversationsService,
+    private readonly people: PeopleService,
   ) {}
 
   /**
@@ -39,7 +56,37 @@ export class MessagesService {
     await this.conversations.assertParticipant(conversationId, personId);
     const newestFirst = await this.messages.listNewestFirst(conversationId, before, HISTORY_PAGE_SIZE + 1);
     const hasMore = newestFirst.length > HISTORY_PAGE_SIZE;
-    return { messages: newestFirst.slice(0, HISTORY_PAGE_SIZE).reverse(), hasMore };
+    const page = newestFirst.slice(0, HISTORY_PAGE_SIZE).reverse();
+    const people = await this.peopleOf(page.flatMap((item) => (item.notice ? noticePersonIds(item.notice) : [])));
+    const items = page.map((item): HistoryItem =>
+      item.kind === 'invite' && item.notice
+        ? inviteItem(item, item.notice, people)
+        : { kind: 'text', message: item as TextMessage },
+    );
+    return { items, hasMore };
+  }
+
+  /**
+   * Grava o Aviso do Convite, com quem convidou e quem entrou agora, na ordem do Convite. Quem chama
+   * abre a transação, a mesma que grava as participações.
+   */
+  async recordInviteNotice(conversationId: string, actorId: string, inviteeIds: string[]): Promise<InviteNoticeItem> {
+    const notice = new Message();
+    notice.id = uuidv7();
+    notice.conversationId = conversationId;
+    notice.kind = 'invite';
+    notice.authorPersonId = null;
+    notice.clientMessageId = null;
+    notice.body = null;
+    notice.notice = { actor_person_id: actorId, invitee_person_ids: inviteeIds };
+    await this.messages.insertNotice(notice);
+    return inviteItem(notice, notice.notice, await this.peopleOf(noticePersonIds(notice.notice)));
+  }
+
+  /** As Pessoas dos ids, numa leitura só, pelo id. */
+  private async peopleOf(ids: string[]): Promise<Map<string, Person>> {
+    const people = await this.people.findByIds([...new Set(ids)]);
+    return new Map(people.map((person) => [person.id, person]));
   }
 
   /**
@@ -51,7 +98,7 @@ export class MessagesService {
    */
   async sendMessage(
     conversationId: string,
-    author: Message['author'],
+    author: Person,
     clientMessageId: string,
     rawBody: string,
   ): Promise<SentMessage> {
@@ -63,7 +110,7 @@ export class MessagesService {
       ]);
     }
     await this.conversations.assertParticipant(conversationId, author.id);
-    const message = new Message();
+    const message = new Message() as TextMessage;
     message.id = uuidv7();
     message.conversationId = conversationId;
     message.authorPersonId = author.id;
@@ -80,4 +127,17 @@ export class MessagesService {
     existing.author = author;
     return { message: existing, created: false };
   }
+}
+
+function noticePersonIds(notice: InviteNotice): string[] {
+  return [notice.actor_person_id, ...notice.invitee_person_ids];
+}
+
+function inviteItem(message: Message, notice: InviteNotice, people: Map<string, Person>): InviteNoticeItem {
+  return {
+    kind: 'invite',
+    notice: message,
+    actor: people.get(notice.actor_person_id) ?? null,
+    invitees: notice.invitee_person_ids.map((id) => people.get(id) ?? null),
+  };
 }

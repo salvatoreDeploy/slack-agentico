@@ -23,3 +23,12 @@ export class ChannelNameTakenError extends DomainError {
     super('Já existe um Canal com esse nome.');
   }
 }
+
+/** O Convite só vale para um Canal privado (spec da F03, "Rotas da API do chat"). */
+export class ConversationNotPrivateError extends DomainError {
+  readonly code = 'conversation_not_private';
+
+  constructor() {
+    super('Só é possível convidar para um canal privado.');
+  }
+}

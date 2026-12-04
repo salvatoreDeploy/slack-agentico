@@ -5,7 +5,7 @@ import { App } from 'supertest/types.js';
 import { createPerson, login, sessionCookie, TestPerson } from './support/auth-routes.js';
 import { insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
-import { insertMessages, renamePerson } from './support/message-rows.js';
+import { deletePerson, insertInviteNotice, insertMessages, renamePerson } from './support/message-rows.js';
 import { closeTestDatabase } from './support/test-database.js';
 
 interface MessageBody {
@@ -143,10 +143,53 @@ describe('Mensagens de uma Conversa (e2e)', () => {
       id: expect.any(String),
       conversation_id: channelId,
       client_message_id: clientMessageId,
+      kind: 'text',
       author: { id: person.id, name: person.name, username: person.username },
       body: 'oi',
       created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
     });
+  });
+
+  it('o Aviso aparece na ordem, entre as Mensagens, com actor e invitees', async () => {
+    const { person, token, channelId } = await inChannel();
+    const invitee = await createPerson(app, { name: 'Bruno Convidado' });
+    await send(token, channelId, 'antes').expect(201);
+    const noticeId = await insertInviteNotice(channelId, person.id, [invitee.id]);
+    await send(token, channelId, 'depois').expect(201);
+
+    const response = await history(token, channelId);
+
+    expect(response.status).toBe(200);
+    const items = (response.body as { messages: Record<string, unknown>[] }).messages;
+    expect(items.map((item) => item.kind)).toEqual(['text', 'invite', 'text']);
+    expect(items[1]).toEqual({
+      id: noticeId,
+      conversation_id: channelId,
+      kind: 'invite',
+      created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      actor: { id: person.id, name: person.name, username: person.username },
+      invitees: [{ id: invitee.id, name: 'Bruno Convidado', username: invitee.username }],
+    });
+  });
+
+  it('uma Pessoa apagada vem null no Aviso, que continua no histórico', async () => {
+    const { person, token, channelId } = await inChannel();
+    const actor = await createPerson(app);
+    const gone = await createPerson(app);
+    await insertInviteNotice(channelId, actor.id, [gone.id, person.id]);
+    await deletePerson(gone.id);
+    await deletePerson(actor.id);
+
+    const response = await history(token, channelId);
+
+    expect(response.status).toBe(200);
+    expect((response.body as { messages: unknown[] }).messages).toEqual([
+      expect.objectContaining({
+        kind: 'invite',
+        actor: null,
+        invitees: [null, { id: person.id, name: person.name, username: person.username }],
+      }),
+    ]);
   });
 
   it.each([[''], ['   '], [' \n \n ']])('um corpo vazio depois do corte (%j) responde 400', async (body) => {

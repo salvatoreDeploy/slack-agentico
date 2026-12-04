@@ -82,6 +82,14 @@ export class PeopleService {
   findByEmail(email: string): Promise<Person | null> {
     return this.people.findByEmail(normalizeEmail(email));
   }
+
+  /**
+   * As Pessoas que existem entre os ids, em qualquer ordem; um id sem Pessoa, como o de quem foi
+   * apagado, fica de fora.
+   */
+  findByIds(ids: string[]): Promise<Person[]> {
+    return this.people.findByIds(ids);
+  }
 }
 
 /** Quantas vezes um @usuário derivado é tentado de novo quando outra criação o pega antes. */

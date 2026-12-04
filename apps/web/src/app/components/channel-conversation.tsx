@@ -3,40 +3,47 @@
 import { Fragment, useCallback, useRef, useState, type ReactNode } from "react";
 import { sendMessage } from "../actions/send-message";
 import { useIsClient } from "../hooks/use-is-client";
-import type { Message } from "../services/chat-api";
+import type { HistoryItem, Message } from "../services/chat-api";
 import { dayKey, dayLabel } from "../utils/message-time";
 import { DayDivider } from "./day-divider";
+import { InviteNoticeItem } from "./invite-notice-item";
 import { MessageComposer } from "./message-composer";
 import { MessageItem, type MessageStatus } from "./message-item";
 
 /**
- * A identidade de uma Mensagem que não muda da confirmação em diante: o autor com o id gerado no
- * cliente, o par único no banco (LLD, "Concorrência e idempotência").
+ * A identidade de um item do histórico que não muda da confirmação em diante. Na Mensagem, o autor
+ * com o id gerado no cliente, o par único no banco (LLD, "Concorrência e idempotência"); no Aviso,
+ * que só vem do servidor, o id.
  */
-function messageKey(message: Message): string {
-  return `${message.author.id}:${message.client_message_id}`;
+function itemKey(item: HistoryItem): string {
+  return item.kind === "text" ? `${item.author.id}:${item.client_message_id}` : `invite:${item.id}`;
 }
 
-/** Uma Mensagem na tela: a que veio do servidor ou uma enviada nesta visita, com o estado. */
+/** Uma Mensagem enviada nesta visita, com o estado do envio. */
 interface ListedMessage {
   message: Message;
   status: MessageStatus;
 }
+
+/** Um item na tela: um do servidor, com a Mensagem já enviada, ou uma Mensagem desta visita. */
+type ListedItem = { item: HistoryItem; status: MessageStatus };
 
 interface ChannelConversationProps {
   conversationId: string;
   channelName: string;
   /** A Pessoa da Sessão, autora das Mensagens que ela envia. */
   author: Message["author"];
-  initialMessages: Message[];
+  /** As Mensagens e os Avisos no histórico que vieram do servidor, na ordem. */
+  initialMessages: HistoryItem[];
   /** O começo do Canal, mostrado acima da primeira Mensagem quando não há páginas anteriores. */
   intro: ReactNode;
 }
 
 /**
  * O histórico e o composer do Canal (spec da F02, "BFF e telas"). As Mensagens enviadas nesta visita
- * ficam no estado local, sobre as que vieram do servidor ("Estado do cliente"). O horário e os
- * separadores de dia só aparecem no navegador, que sabe o fuso.
+ * ficam no estado local, sobre as que vieram do servidor ("Estado do cliente"). O Aviso no
+ * histórico só vem do servidor e entra no separador de dia como qualquer item (spec da F03). O
+ * horário e os separadores de dia só aparecem no navegador, que sabe o fuso.
  */
 export function ChannelConversation({
   conversationId,
@@ -74,6 +81,7 @@ export function ChannelConversation({
     const pending: Message = {
       id: clientMessageId,
       conversation_id: conversationId,
+      kind: "text",
       client_message_id: clientMessageId,
       author,
       body,
@@ -95,10 +103,10 @@ export function ChannelConversation({
 
   // Ao voltar a um Canal, o Next preserva este estado e a página traz de novo do servidor as
   // Mensagens enviadas na visita anterior: as que já vieram do servidor saem do estado local.
-  const fromServer = new Set(initialMessages.map(messageKey));
-  const listed: ListedMessage[] = [
-    ...initialMessages.map((message) => ({ message, status: "sent" as const })),
-    ...sent.filter((item) => !fromServer.has(messageKey(item.message))),
+  const fromServer = new Set(initialMessages.map(itemKey));
+  const listed: ListedItem[] = [
+    ...initialMessages.map((item) => ({ item, status: "sent" as const })),
+    ...sent.filter(({ message }) => !fromServer.has(itemKey(message))).map(({ message, status }) => ({ item: message, status })),
   ];
   const now = new Date();
   let previousDay: string | undefined;
@@ -109,24 +117,23 @@ export function ChannelConversation({
         <div className="flex flex-col pb-2">
           {intro}
           <ol aria-label={`Mensagens de #${channelName}`} className="flex flex-col">
-            {listed.map(({ message, status }) => {
-              const date = new Date(message.created_at);
+            {listed.map(({ item, status }) => {
+              const date = new Date(item.created_at);
               const day = dayKey(date);
               const startsDay = isClient && day !== previousDay;
               previousDay = day;
               return (
-                <Fragment key={messageKey(message)}>
+                <Fragment key={itemKey(item)}>
                   {startsDay && (
                     <li>
                       <DayDivider label={dayLabel(date, now)} />
                     </li>
                   )}
-                  <MessageItem
-                    message={message}
-                    status={status}
-                    showTime={isClient}
-                    onRetry={retry}
-                  />
+                  {item.kind === "text" ? (
+                    <MessageItem message={item} status={status} showTime={isClient} onRetry={retry} />
+                  ) : (
+                    <InviteNoticeItem notice={item} />
+                  )}
                 </Fragment>
               );
             })}

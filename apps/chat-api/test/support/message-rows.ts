@@ -20,3 +20,21 @@ export async function insertMessages(channelId: string, authorId: string, count:
 export async function renamePerson(personId: string, name: string): Promise<void> {
   await queryTestDatabase('UPDATE people SET name = $2 WHERE id = $1', [personId, name]);
 }
+
+/**
+ * Grava o Aviso de um Convite direto no chat_test, com o id gerado agora, para o Arrange de um
+ * histórico com Aviso. Devolve o id.
+ */
+export async function insertInviteNotice(channelId: string, actorId: string, inviteeIds: string[]): Promise<string> {
+  const id = uuidv7();
+  await queryTestDatabase(
+    `INSERT INTO messages (id, conversation_id, kind, notice) VALUES ($1, $2, 'invite', $3)`,
+    [id, channelId, JSON.stringify({ actor_person_id: actorId, invitee_person_ids: inviteeIds })],
+  );
+  return id;
+}
+
+/** Apaga a Pessoa direto no banco, como só o Operador faz, fora do produto. */
+export async function deletePerson(personId: string): Promise<void> {
+  await queryTestDatabase('DELETE FROM people WHERE id = $1', [personId]);
+}

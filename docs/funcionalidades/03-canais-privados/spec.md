@@ -95,7 +95,7 @@ Mudanças e rotas novas, `planejadas`, com Sessão e com o corpo de erro do LLD 
 | `GET /v1/conversations/:id` · alterada | — | 200 com `conversation`, agora com `participant_count` | Os da F02 |
 | `GET /v1/conversations/:id/messages` · alterada | Os da F02 | 200 com `messages`, que passam a ter `kind` | Os da F02 |
 | `GET /v1/conversations/:id/participants` · nova | — | 200 com `participants` (`{ id, name, username }`), em ordem de nome | `not_found` (404) |
-| `POST /v1/conversations/:id/participants` · nova | `person_ids`, de 1 a N uuids | 201 com `message`, o Aviso; 200 com `message: null` quando todos já participam | `validation_failed` (400), `not_found` (404), `conversation_not_private` (422) |
+| `POST /v1/conversations/:id/participants` · nova | `person_ids`, de 1 ao `tamanho do Convite` (50, valor novo no LLD) uuids | 201 com `message`, o Aviso; 200 com `message: null` quando todos já participam | `validation_failed` (400), `not_found` (404), `conversation_not_private` (422) |
 | `GET /v1/people` · nova | `q`, `conversation_id` | 200 com `people` | `validation_failed` (400), `not_found` (404), `conversation_not_private` (422) |
 
 - **Forma do item do histórico:** `message` ganha `kind`. No `text`, segue a forma da F02. No
@@ -115,10 +115,13 @@ Mudanças e rotas novas, `planejadas`, com Sessão e com o corpo de erro do LLD 
 
 ### Módulos da API do chat
 
-- **`conversations`:** cria o Canal privado, lê a contagem e a lista de Participantes e grava o
-  Convite, que chama o `messages` para gravar o Aviso na mesma transação.
+- **`conversations`:** cria o Canal privado, lê a contagem e a lista de Participantes e grava as
+  participações do Convite.
 - **`messages`:** grava e lê o Aviso, e devolve o histórico com os dois tipos, buscando as Pessoas
   do `notice`.
+- **`invites`:** o Convite. Confere quem convida e o Canal, e grava as participações pelo
+  `conversations` e o Aviso pelo `messages`, na mesma transação. Fica fora dos dois porque o
+  `messages` já depende do `conversations` (decidido na F03-T04).
 - **`people`:** a busca de Pessoas. Depende do `conversations` para conferir a participação e o
   tipo.
 

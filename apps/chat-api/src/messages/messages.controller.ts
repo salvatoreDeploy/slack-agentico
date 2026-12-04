@@ -4,7 +4,13 @@ import type { Response } from 'express';
 import { ApiProblemResponse } from '../common/errors/problem-response.decorator.js';
 import type { AuthenticatedRequest } from '../sessions/session.guard.js';
 import { SESSION_COOKIE } from '../sessions/session-rules.js';
-import { ListMessagesQuery, MessagePageResponse, MessageResponse, SendMessageDto } from './messages.dto.js';
+import {
+  historyItemResponse,
+  ListMessagesQuery,
+  MessagePageResponse,
+  MessageResponse,
+  SendMessageDto,
+} from './messages.dto.js';
 import { MessagesService } from './messages.service.js';
 
 /** Explícito, porque o `tsx` do `pnpm openapi` não emite o tipo do `@Param()`. */
@@ -40,7 +46,7 @@ export class MessagesController {
     @Query() query: ListMessagesQuery,
   ): Promise<MessagePageResponse> {
     const page = await this.messages.listMessages(id, request.person.id, query.before);
-    return { messages: page.messages.map((message) => MessageResponse.of(message)), has_more: page.hasMore };
+    return { messages: page.items.map(historyItemResponse), has_more: page.hasMore };
   }
 
   @Post()
