@@ -1,6 +1,6 @@
 # 03: Participantes do Canal privado
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** no Canal privado, o cabeçalho mostra quantas Pessoas participam, e essa
 contagem abre "Participantes de #nome", com o nome e o @usuário de cada uma, em ordem de nome, e
