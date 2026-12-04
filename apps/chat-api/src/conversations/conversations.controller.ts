@@ -3,7 +3,14 @@ import { ApiBody, ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiParam, Ap
 import { ApiProblemResponse } from '../common/errors/problem-response.decorator.js';
 import type { AuthenticatedRequest } from '../sessions/session.guard.js';
 import { SESSION_COOKIE } from '../sessions/session-rules.js';
-import { ChannelListResponse, ChannelResponse, ConversationResponse, CreateChannelDto } from './conversations.dto.js';
+import {
+  ChannelListResponse,
+  ChannelResponse,
+  ConversationResponse,
+  CreateChannelDto,
+  ParticipantListResponse,
+  ParticipantResponse,
+} from './conversations.dto.js';
 import { ConversationsService } from './conversations.service.js';
 
 @ApiTags('Conversas')
@@ -51,5 +58,19 @@ export class ConversationsController {
     @Param('id') id: string,
   ): Promise<ConversationResponse> {
     return ConversationResponse.of(await this.conversations.getConversation(id, request.person.id));
+  }
+
+  /** Os Participantes, em ordem de nome; o 404 é o mesmo de `GET /v1/conversations/:id`. */
+  @Get('conversations/:id/participants')
+  @ApiParam({ name: 'id', type: String, description: 'O id da Conversa; um valor que não é UUID recebe 404' })
+  @ApiOkResponse({ type: ParticipantListResponse })
+  @ApiProblemResponse(401, ['unauthenticated'])
+  @ApiProblemResponse(404, ['not_found'])
+  async listParticipants(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+  ): Promise<ParticipantListResponse> {
+    const participants = await this.conversations.listParticipants(id, request.person.id);
+    return { participants: participants.map((participant) => ParticipantResponse.of(participant)) };
   }
 }

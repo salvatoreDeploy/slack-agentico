@@ -3,6 +3,7 @@ import { IsIn, IsOptional, IsString } from 'class-validator';
 import { Person } from '../people/person.entity.js';
 import { PersonResponse } from '../sessions/sessions.dto.js';
 import { CHANNEL_TYPES, type ChannelType, Conversation, CONVERSATION_TYPES, type ConversationType } from './conversation.entity.js';
+import type { ConversationWithCount, Participant } from './conversations.repository.js';
 
 /**
  * O Canal na lista da barra lateral. Todo `@ApiProperty` declara o tipo, porque o `tsx` do
@@ -85,7 +86,10 @@ export class ConversationResponse {
   @ApiProperty({ type: ConversationCreatorResponse, nullable: true })
   created_by: ConversationCreatorResponse | null;
 
-  static of(conversation: Conversation): ConversationResponse {
+  @ApiProperty({ type: Number, example: 3, description: 'Quantas Pessoas participam da Conversa' })
+  participant_count: number;
+
+  static of({ conversation, participantCount }: ConversationWithCount): ConversationResponse {
     return {
       id: conversation.id,
       type: conversation.type,
@@ -93,6 +97,20 @@ export class ConversationResponse {
       description: conversation.description,
       created_at: conversation.createdAt.toISOString(),
       created_by: conversation.creator ? ConversationCreatorResponse.of(conversation.creator) : null,
+      participant_count: participantCount,
     };
   }
+}
+
+/** Um Participante da Conversa: a Pessoa como a API a mostra, sem o e-mail. */
+export class ParticipantResponse extends PickType(PersonResponse, ['id', 'name', 'username'] as const) {
+  static of(participant: Participant): ParticipantResponse {
+    return { id: participant.id, name: participant.name, username: participant.username };
+  }
+}
+
+/** Saída de `GET /v1/conversations/:id/participants`. */
+export class ParticipantListResponse {
+  @ApiProperty({ type: [ParticipantResponse] })
+  participants: ParticipantResponse[];
 }

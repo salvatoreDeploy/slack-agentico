@@ -197,6 +197,8 @@ export interface Conversation {
   description: string | null;
   created_at: string;
   created_by: Pick<Person, "id" | "name" | "username"> | null;
+  /** Quantas Pessoas participam; a tela só a mostra no Canal privado. */
+  participant_count: number;
 }
 
 export type ConversationResult =
@@ -223,6 +225,34 @@ export const getConversation = cache(async (token: string, id: string): Promise<
       throw new ChatApiUnavailableError(response.status);
   }
 });
+
+/** Um Participante, como `GET /v1/conversations/:id/participants` o devolve. */
+export type Participant = Pick<Person, "id" | "name" | "username">;
+
+export type ParticipantsResult =
+  | { status: "ok"; participants: Participant[] }
+  | { status: "not_found" }
+  | { status: "unauthenticated" };
+
+/**
+ * Os Participantes da Conversa, em ordem de nome: `GET /v1/conversations/:id/participants`. O 404
+ * é o mesmo da Conversa. Lança `ChatApiUnavailableError` numa falha de rede ou num 5xx.
+ */
+export async function listParticipants(token: string, id: string): Promise<ParticipantsResult> {
+  const response = await getWithSession(`/v1/conversations/${encodeURIComponent(id)}/participants`, token);
+  switch (response.status) {
+    case 200: {
+      const body = (await response.json()) as { participants: Participant[] };
+      return { status: "ok", participants: body.participants };
+    }
+    case 404:
+      return { status: "not_found" };
+    case 401:
+      return { status: "unauthenticated" };
+    default:
+      throw new ChatApiUnavailableError(response.status);
+  }
+}
 
 /** Uma Mensagem, como a API do chat a devolve, com o nome atual do autor. */
 export interface Message {

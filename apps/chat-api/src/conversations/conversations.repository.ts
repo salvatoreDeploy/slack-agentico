@@ -1,7 +1,17 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
+import { Person } from '../people/person.entity.js';
 import { CHANNEL_TYPES, Conversation } from './conversation.entity.js';
+
+/** A Conversa com o número de Participantes, lidos na mesma consulta. */
+export interface ConversationWithCount {
+  conversation: Conversation;
+  participantCount: number;
+}
+
+/** Um Participante, como a lista de Participantes o mostra. */
+export type Participant = Pick<Person, 'id' | 'name' | 'username'>;
 
 /**
  * Chave do lock consultivo que serializa a gravação das participações nos Canais públicos: a
@@ -29,15 +39,41 @@ export class ConversationsRepository {
       .getMany();
   }
 
-  /** A Conversa, com o criador, se a Pessoa participa dela; senão, `null`. */
-  findParticipatedById(id: string, personId: string): Promise<Conversation | null> {
-    return this.conversations
+  /**
+   * A Conversa, com o criador e o número de Participantes, se a Pessoa participa dela; senão,
+   * `null`. A contagem é uma subconsulta da mesma leitura.
+   */
+  async findParticipatedById(id: string, personId: string): Promise<ConversationWithCount | null> {
+    const { entities, raw } = await this.conversations
       .createQueryBuilder('conversation')
       .leftJoinAndSelect('conversation.creator', 'creator')
       .innerJoin('participations', 'participation', 'participation.conversation_id = conversation.id')
+      .addSelect(
+        (count) =>
+          count
+            .select('COUNT(*)::int')
+            .from('participations', 'counted')
+            .where('counted.conversation_id = conversation.id'),
+        'participant_count',
+      )
       .where('conversation.id = :id', { id })
       .andWhere('participation.person_id = :personId', { personId })
-      .getOne();
+      .getRawAndEntities<{ participant_count: number }>();
+    const [conversation] = entities;
+    return conversation ? { conversation, participantCount: raw[0].participant_count } : null;
+  }
+
+  /** Os Participantes da Conversa, em ordem de nome e, no empate, de @usuário. */
+  listParticipants(conversationId: string): Promise<Participant[]> {
+    return this.txHost.tx
+      .getRepository(Person)
+      .createQueryBuilder('person')
+      .select(['person.id', 'person.name', 'person.username'])
+      .innerJoin('participations', 'participation', 'participation.person_id = person.id')
+      .where('participation.conversation_id = :conversationId', { conversationId })
+      .orderBy('person.name', 'ASC')
+      .addOrderBy('person.username', 'ASC')
+      .getMany();
   }
 
   /** Se a Pessoa participa da Conversa, pela chave primária da participação. */

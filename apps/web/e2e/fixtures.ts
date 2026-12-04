@@ -446,3 +446,8 @@ export async function openCreateChannel(page: Page): Promise<Locator> {
 export async function failCreateChannel(page: Page): Promise<void> {
   await routeServerAction(page, "**/*", (route) => route.abort());
 }
+
+/** O botão da contagem de Participantes no cabeçalho do Canal privado, pelo nome acessível. */
+export function participantsButton(page: Page): Locator {
+  return page.getByRole("button", { name: /^\d+ participantes?$/ });
+}

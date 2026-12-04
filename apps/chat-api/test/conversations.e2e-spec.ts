@@ -57,7 +57,39 @@ describe('GET /v1/conversations/:id (e2e)', () => {
       description: 'Canal de todo o Workspace',
       created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       created_by: null,
+      participant_count: expect.any(Number),
     });
+  });
+
+  it('traz a participant_count do Canal privado', async () => {
+    const person = await createPerson(app);
+    const token = await login(app, person);
+    const others = [await createPerson(app), await createPerson(app)];
+    const channel = await insertChannel({
+      type: 'private_channel',
+      participants: [person.id, ...others.map((other) => other.id)],
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/v1/conversations/${channel.id}`)
+      .set('Cookie', sessionCookie(token));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ id: channel.id, type: 'private_channel', participant_count: 3 });
+  });
+
+  it('traz a participant_count do Canal público', async () => {
+    const person = await createPerson(app);
+    const token = await login(app, person);
+    const other = await createPerson(app);
+    const channel = await insertChannel({ participants: [person.id, other.id] });
+
+    const response = await request(app.getHttpServer())
+      .get(`/v1/conversations/${channel.id}`)
+      .set('Cookie', sessionCookie(token));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ id: channel.id, type: 'public_channel', participant_count: 2 });
   });
 
   it('devolve o Canal com o criador', async () => {
