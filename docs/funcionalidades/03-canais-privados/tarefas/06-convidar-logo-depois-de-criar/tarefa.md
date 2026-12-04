@@ -1,6 +1,6 @@
 # 06: Convidar logo depois de criar
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** depois de criar o Canal privado, a Pessoa cai nele e "Convidar pessoas" abre
 em seguida, no modo de criação, com "Pular" e sem o aviso de histórico. Convidando, o Aviso fica no
