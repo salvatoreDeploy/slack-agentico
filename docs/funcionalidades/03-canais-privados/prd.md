@@ -76,7 +76,7 @@ passou a precisar da conversa.
 - A Pessoa escolhe uma ou várias Pessoas antes de confirmar e pode tirar uma escolha antes disso.
 - Quem já participa, inclusive a própria Pessoa, aparece na busca marcado como Participante e não
   pode ser escolhido.
-- Não há limite de Pessoas escolhidas de uma vez nem de Participantes num Canal privado.
+- Não há limite de Participantes num Canal privado; um Convite leva até 50 Pessoas de cada vez.
 - O diálogo avisa que quem for convidado vê todo o histórico do Canal. O aviso não aparece no
   diálogo que abre logo depois de criar o Canal, porque ele ainda não tem histórico.
 - Ao confirmar, o diálogo fecha, e quem convidou vê na hora o Aviso no histórico e a contagem de

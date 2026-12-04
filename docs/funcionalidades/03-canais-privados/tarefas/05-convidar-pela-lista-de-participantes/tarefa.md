@@ -1,6 +1,6 @@
 # 05: Convidar pela lista de Participantes
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** qualquer Participante abre "Convidar pessoas" pela lista de Participantes,
 busca Pessoas pelo nome ou pelo @usuário, escolhe uma ou várias e convida. O diálogo fecha, e o
