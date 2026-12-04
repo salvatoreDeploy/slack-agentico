@@ -84,6 +84,7 @@ export default async function ChannelPage({ params }: PageProps<"/canais/[id]">)
         actions={
           participants?.status === "ok" && (
             <ChannelParticipants
+              conversationId={conversation.id}
               channelName={conversation.name}
               count={conversation.participant_count}
               participants={participants.participants}

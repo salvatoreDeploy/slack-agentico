@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { isEmail } from 'class-validator';
 import { v7 as uuidv7 } from 'uuid';
 import { FieldError, ValidationFailedError } from '../common/errors/validation-failed.error.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
+import { PEOPLE_SEARCH_LIMIT } from './people.dto.js';
 import { EmailTakenError, UsernameTakenError } from './people.errors.js';
-import { PeopleRepository } from './people.repository.js';
+import { PeopleRepository, type PersonSearchResult } from './people.repository.js';
 import {
   EMAIL_MAX_LENGTH,
   NAME_MAX_LENGTH,
@@ -31,6 +33,7 @@ export class PeopleService {
   constructor(
     private readonly people: PeopleRepository,
     private readonly passwords: PasswordHasher,
+    private readonly conversations: ConversationsService,
   ) {}
 
   /** Cria a Pessoa. Recusa, sem gravar nada, uma entrada inválida e um e-mail ou @usuário já usados. */
@@ -89,6 +92,16 @@ export class PeopleService {
    */
   findByIds(ids: string[]): Promise<Person[]> {
     return this.people.findByIds(ids);
+  }
+
+  /**
+   * A busca de Pessoas do Convite, só dentro de um Canal privado de que a Pessoa participa (spec da
+   * F03, história 7). A conferência é a do Convite: o 404 da participação vem antes do 422 do tipo.
+   * O termo já chega cortado e não vazio.
+   */
+  async search(conversationId: string, personId: string, term: string): Promise<PersonSearchResult[]> {
+    await this.conversations.assertCanInvite(conversationId, personId);
+    return this.people.search(term, conversationId, PEOPLE_SEARCH_LIMIT);
   }
 }
 

@@ -88,7 +88,7 @@ Os módulos das outras funcionalidades entram com elas.
 
 | Módulo | Responsabilidade | Situação |
 | --- | --- | --- |
-| `people` | Pessoas: criar, buscar por e-mail, trocar a senha | existe. Alteração `planejada`: a busca de Pessoas do Convite, que confere a participação e o tipo do Canal pelo `conversations` |
+| `people` | Pessoas: criar, buscar por e-mail, trocar a senha, e a busca de Pessoas do Convite, que confere a participação e o tipo do Canal pelo `conversations` | existe |
 | `sessions` | Login, limite de tentativas, validação, renovação e revogação da Sessão ("Sessão e login"); o guard global que exige Sessão, com o decorator `@Public()` nas rotas abertas | existe |
 | `accounts` | O comando de contas, fora do HTTP | existe, com as operações `create`, `reset-password`, `revoke-sessions` e `purge-expired-sessions` |
 | `conversations` | Conversas, Canais e participação: lista os Canais da Pessoa, lê uma Conversa conferindo a participação e grava as participações | existe |
@@ -338,8 +338,7 @@ de eventos do WebSocket estão a definir. O que já está decidido:
 | --- | --- | --- |
 | Envio de mensagem no BFF (caminho a definir) | a detalhar | Mensagem gravada e agente sem receber o pedido: "Conceitos transversais de implementação", seção "Erros" |
 
-**API do chat: Sessão e Pessoa** (para o BFF). Das rotas que existem, a forma está no
-`openapi.json`; das planejadas, na spec da F03, até o snapshot recebê-las.
+**API do chat: Sessão e Pessoa** (para o BFF). A forma das rotas está no `openapi.json`.
 
 | Método e caminho | Situação | Comportamento |
 | --- | --- | --- |
@@ -347,7 +346,7 @@ de eventos do WebSocket estão a definir. O que já está decidido:
 | `DELETE /v1/sessions/current` | existe | Sair ("Sessão e login") |
 | `GET /v1/me` | existe | A Pessoa da Sessão |
 | `PUT /v1/me/password` | existe | Trocar a senha ("Sessão e login") |
-| `GET /v1/people` | planejada | A busca de Pessoas do Convite, só dentro de um Canal privado de que quem pede participa: o termo, sem diferenciar maiúsculas e acentos, pelo começo de qualquer palavra do nome ou do @usuário, até o "Tamanho da busca de Pessoas", em ordem de nome, com a marca de quem já participa; o 404 segue "Segurança" |
+| `GET /v1/people` | existe | A busca de Pessoas do Convite, só dentro de um Canal privado de que quem pede participa: o termo, sem diferenciar maiúsculas e acentos, pelo começo de qualquer palavra do nome ou do @usuário, até o "Tamanho da busca de Pessoas", em ordem de nome, com a marca de quem já participa; o 404 segue "Segurança" |
 
 **API do chat: Conversas** (para o BFF). Das rotas que existem, a forma está no `openapi.json`;
 das planejadas, na spec da F03, até o snapshot recebê-las.
@@ -468,7 +467,7 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir | Sessão | Perfil próprio e de outras pessoas | Editar o próprio perfil e a presença | a detalhar |
 | A definir | Sessão | Busca de pessoas | Abrir conversa direta | a detalhar |
 | Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe |
-| Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação, logo depois de criar o Canal, entra com a F03-T06 | planejada |
+| Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação, logo depois de criar o Canal, entra com a F03-T06 | existe; o modo de criação, planejado |
 | A definir | Sessão; conectar e desconectar só para administrador | Agentes e estado de conexão | Conectar e desconectar agente | a detalhar |
 
 O endereço de uma Conversa leva o id dela, e não o nome, para o nome de um Canal privado não
