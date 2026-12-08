@@ -42,27 +42,39 @@ sem saber onde ele escreveu por último.
 - A busca segue as regras da busca do Convite (PRD da F03, H3): começa no primeiro caractere,
   procura pelo começo de qualquer palavra do nome ou do @usuário, sem diferenciar maiúsculas e
   acentos, e mostra até 10 resultados, em ordem de nome, cada um com o avatar, o nome e o @usuário.
-- Ao contrário do Convite, os Bots aparecem na busca, marcados como Agente.
+- Antes do primeiro caractere, o diálogo não lista ninguém e mostra só a instrução "Busque por
+  nome ou @usuário".
+- Como no Convite, os Bots não aparecem na busca.
 - A própria Pessoa aparece na busca, marcada como "você".
-- Escolher uma Pessoa abre a Conversa direta com ela (H2). Escolher um Bot abre o perfil dele
-  (H4), sem Conversa direta.
+- Escolher uma Pessoa abre a Conversa direta com ela (H2).
 - Sem resultado, o diálogo avisa que nenhuma Pessoa foi encontrada.
 
 **H2.** Como Pessoa, quero abrir uma Conversa direta com alguém para falar só com ele.
 
 - Cada par de Pessoas tem uma Conversa direta só. Abrir de novo, pela busca ou pelo perfil, leva à
   Conversa direta que já existe, com o histórico dela.
-- Ao abrir, a Pessoa cai na Conversa direta, que passa a aparecer na barra lateral dela, mesmo sem
-  Mensagens.
-- A outra Pessoa só vê a Conversa direta na barra lateral depois da primeira Mensagem, quando
-  recarrega a página. Abrir e não escrever não deixa rastro para ela.
+- Ao abrir, a Pessoa cai na Conversa direta, que aparece na barra lateral dela enquanto estiver
+  aberta, mesmo sem Mensagens.
+- Uma Conversa direta aparece na barra lateral de cada uma das duas Pessoas quando tem ao menos uma
+  Mensagem ou quando é a Conversa aberta naquele momento. A Conversa direta vazia some da barra
+  lateral quando a Pessoa sai dela ou recarrega a página: abrir e não escrever não deixa rastro,
+  nem para quem abriu nem para a outra Pessoa.
+- A outra Pessoa vê a Conversa direta na barra lateral depois da primeira Mensagem, quando
+  recarrega a página. Se ela abrir o endereço da Conversa direta antes disso, vê a Conversa vazia,
+  porque também participa dela.
 - O cabeçalho mostra o nome e o @usuário da outra Pessoa. A Presença no cabeçalho chega com a
   funcionalidade 09.
 - A Conversa direta sem Mensagens mostra o estado vazio, com o avatar, o nome e o @usuário da
   outra Pessoa e um convite para escrever a primeira Mensagem.
 - Dentro da Conversa direta, as Mensagens funcionam como no Canal público (PRD da F02, H4 e H5).
 - A Pessoa pode abrir uma Conversa direta consigo mesma, que serve de rascunho e mostra o nome
-  dela marcado como "você".
+  dela seguido de "(você)". O estado vazio dela diz "Este é o seu espaço. Escreva notas e
+  rascunhos que só você vê.".
+- Se a outra Pessoa for apagada (o que só acontece fora do produto), as Mensagens dela somem com
+  ela, como nos Canais (spec da F02), e a Conversa direta fica encerrada para quem ficou: continua
+  na barra lateral e no endereço com as Mensagens de quem ficou, o nome dela aparece como
+  "alguém", sem perfil, e no lugar do campo de Mensagem aparece "Esta Pessoa não está mais no
+  Workspace. A conversa fica só para leitura.".
 
 **H3.** Como Pessoa, quero que uma Conversa direta fique invisível para os outros para que o que
 escrevo ali chegue só a quem escrevi.
@@ -70,7 +82,9 @@ escrevo ali chegue só a quem escrevi.
 - Só as duas Pessoas da Conversa direta a veem e participam dela. Ninguém mais entra nela, e não
   há Convite em Conversa direta.
 - A barra lateral tem a seção Conversas diretas, abaixo de Canais, com as Conversas diretas da
-  Pessoa em ordem alfabética do nome da outra Pessoa. Cada uma mostra o avatar e o nome.
+  Pessoa em ordem alfabética do nome da outra Pessoa, com o @usuário como desempate entre nomes
+  iguais. Cada uma mostra o avatar e o nome. A Conversa direta consigo mesma fica sempre em
+  primeiro.
 - O endereço de uma Conversa direta aberto por quem não participa dela mostra o mesmo aviso de
   Conversa não encontrada de um endereço que não existe. Nada na resposta diz que a Conversa
   existe.
@@ -86,9 +100,9 @@ de responder.
   preenchê-los. A Presença fica sem indicador até lá.
 - O perfil de uma Pessoa tem a ação "Enviar mensagem", que abre a Conversa direta com ela (H2) e
   fecha o painel. No próprio perfil, a mesma ação abre a Conversa direta consigo mesma.
-- O perfil de um Bot mostra o avatar, o nome e o @usuário, marcado como Agente, sem os campos de
-  Pessoa e sem a ação "Enviar mensagem", que chega com a funcionalidade 10.
 - Abrir o perfil de outra Pessoa com o painel aberto troca o conteúdo do painel.
+- O painel fecha quando a Pessoa vai para outra Conversa ou recarrega a página. O perfil não tem
+  endereço próprio.
 - Se a Pessoa do perfil for apagada enquanto o painel está aberto (o que só acontece fora do
   produto), o painel avisa que o perfil não está mais disponível.
 
@@ -106,7 +120,8 @@ depender do mouse.
 
 - Editar o próprio perfil, a Presença e o Status, e a Presença no avatar e no cabeçalho: ficam com
   a funcionalidade 09.
-- Conversa direta com um Bot e Pedidos a Agentes: ficam com a funcionalidade 10.
+- Bots na busca, perfil de Bot, Conversa direta com um Bot e Pedidos a Agentes: ficam com a
+  funcionalidade 10, que cria as contas dos Bots.
 - Conversa em grupo, com três Pessoas ou mais, fora de um Canal privado.
 - Esconder, fechar, arquivar ou apagar uma Conversa direta.
 - A Conversa direta aparecer na hora na barra lateral da outra Pessoa, e as Mensagens chegando na
@@ -123,8 +138,7 @@ depender do mouse.
 
 ## 3. Requisitos do sistema de IA
 
-Não se aplica. Esta funcionalidade não envolve Agentes: os Bots só aparecem na busca e no perfil,
-sem escrever.
+Não se aplica. Esta funcionalidade não envolve Agentes.
 
 ## 4. Riscos de produto
 
@@ -133,6 +147,6 @@ sem escrever.
 | A existência ou o conteúdo de uma Conversa direta vaza para uma terceira Pessoa | O endereço responde como Conversa inexistente para quem não participa, e a barra lateral só mostra as Conversas diretas da Pessoa |
 | A Pessoa escreve e a outra não percebe, porque a Conversa direta só aparece ao recarregar | A barra lateral mostra a Conversa direta depois de recarregar até a funcionalidade 05 trazê-la na hora e a 08, a notificação |
 | O perfil com os campos vazios parece quebrado | Cada campo mostra o rótulo e um "—", e a funcionalidade 09 vem logo depois para preenchê-los |
-| A Pessoa escolhe um Bot na busca esperando conversar com ele e não consegue | O Bot aparece marcado como Agente e abre o perfil, sem "Enviar mensagem", até a funcionalidade 10 |
+| A Pessoa perde as Mensagens de uma Conversa direta quando a outra Pessoa é apagada | Aceito: apagar uma Pessoa só acontece fora do produto e leva as Mensagens dela (spec da F02). As Mensagens de quem ficou continuam, só para leitura |
 | A Pessoa escreve para a Pessoa errada, com nome parecido | A busca e o perfil mostram o nome e o @usuário, que é único, e o cabeçalho da Conversa direta mostra os dois |
 | Sem a busca de todas as Pessoas, a Pessoa não acha alguém cujo nome não lembra | Aceito: a busca começa no primeiro caractere e procura em qualquer palavra do nome ou do @usuário |

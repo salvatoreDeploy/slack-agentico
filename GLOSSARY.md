@@ -58,7 +58,8 @@ _Evitar_: grupo fechado, canal secreto
 
 **Participante**:
 Pessoa que participa de uma Conversa: num Canal público, todas as Pessoas; num Canal privado, quem
-o criou e quem foi convidado.
+o criou e quem foi convidado; numa Conversa direta, as duas Pessoas dela, ou a Pessoa só, na
+Conversa direta consigo mesma.
 _Evitar_: membro, integrante
 
 **Convite**:
@@ -66,7 +67,7 @@ A inclusão de uma Pessoa num Canal privado por um Participante, que vale na hor
 _Evitar_: adicionar, chamar, solicitação
 
 **Conversa direta**:
-Conversa entre duas Pessoas, ou entre uma Pessoa e um Bot.
+Conversa entre duas Pessoas, de uma Pessoa consigo mesma, ou entre uma Pessoa e um Bot.
 _Evitar_: DM (fora do rótulo da tela Atividade), 1:1, mensagem privada
 
 **Mensagem**:
