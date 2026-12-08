@@ -1,6 +1,6 @@
 # 01: Design da F04 no Pencil
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** os frames da Conversa direta, do diálogo "Nova conversa" e do painel de perfil
 no `slack-ia.pen` ajustados à spec, para as tarefas de tela terem o desenho e o microtexto de cada
@@ -27,3 +27,5 @@ Fonte: spec da F04, "Design no Pencil" e "BFF e telas"; PRD da F04, H1 a H5.
 - [ ] **CA6** · Um registro na pasta desta tarefa lista os frames pelo nome, diz quais foram
   ajustados e quais foram desenhados, e o que ficou fora: o `Painel de perfil / Selo de
   administrador` (F10) e os frames de Status e de Presença (F09).
+- [ ] **CA7** · Nos frames da F04, a seção da barra lateral se chama "Conversas diretas", e o
+  cabeçalho da Conversa direta mostra o avatar, o nome e o @usuário, sem Status nem Presença.

@@ -176,6 +176,15 @@ tarefa de tela, seguindo o `docs/design-system.md`, "Fluxo com a ferramenta de d
 - **Frames novos:** a Conversa direta consigo mesma, vazia e na barra lateral; a Conversa direta
   encerrada, com o aviso no lugar do campo de Mensagem; e o nome e o avatar do autor com foco.
 
+Depois da tarefa (decidido no plano da F04-T01):
+- o diálogo tem `Diálogos / Nova conversa / Antes de digitar` e `Resultados`, no lugar de
+  `Carregando` e `Lista`, e mantém Ninguém encontrado, Abrindo e Falha ao abrir;
+- o `Painel de perfil / Sem cargo, telefone e hora local` sai, porque na F04 os campos estão sempre
+  vazios;
+- os frames novos são `Conversa / Lista / Início da conversa consigo mesma`, `Conversa / Estrutura /
+  Conversa direta encerrada` e `Conversa / Lista / Autor da Mensagem com foco`;
+- a seção da barra lateral se chama "Conversas diretas" nos frames da F04.
+
 ### Tempo real
 
 A F04 não sobe o WebSocket. A Conversa direta aparece na barra lateral da outra Pessoa, e as
