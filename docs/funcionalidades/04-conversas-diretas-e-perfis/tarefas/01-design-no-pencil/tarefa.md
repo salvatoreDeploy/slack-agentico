@@ -1,6 +1,6 @@
 # 01: Design da F04 no Pencil
 
-**Status:** em andamento
+**Status:** concluída
 
 **O que construir:** os frames da Conversa direta, do diálogo "Nova conversa" e do painel de perfil
 no `slack-ia.pen` ajustados à spec, para as tarefas de tela terem o desenho e o microtexto de cada
