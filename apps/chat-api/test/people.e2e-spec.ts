@@ -19,10 +19,10 @@ interface SearchedPerson {
   id: string;
   name: string;
   username: string;
-  is_participant: boolean;
+  is_participant: boolean | null;
 }
 
-function found(person: TestPerson, isParticipant = false): SearchedPerson {
+function found(person: TestPerson, isParticipant: boolean | null = false): SearchedPerson {
   return { id: person.id, name: person.name, username: person.username, is_participant: isParticipant };
 }
 
@@ -122,6 +122,36 @@ describe('GET /v1/people (e2e)', () => {
     expect(response.body).toEqual({ people: byName.slice(0, 10).map((person) => found(person)) });
   });
 
+  it('sem a Conversa, busca no Workspace todo', async () => {
+    const word = uniqueWord();
+    const ana = await createPerson(app, { name: `${word} Ana` });
+    const bruno = await createPerson(app, { name: `${word} Bruno` });
+    // O Bruno só participa de um Canal privado sem a Ana: os dois não têm Canal privado em comum.
+    await insertChannel({ type: 'private_channel', participants: [bruno.id] });
+    const token = await login(app, ana);
+
+    const response = await search(token, { q: word });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ people: [found(ana, null), found(bruno, null)] });
+  });
+
+  it('sem a Conversa, respeita o limite e a ordem', async () => {
+    const word = uniqueWord();
+    const letters = ['k', 'c', 'a', 'j', 'e', 'b', 'h', 'd', 'i', 'g', 'f'];
+    const people: TestPerson[] = [];
+    for (const letter of letters) {
+      people.push(await createPerson(app, { name: `${word} ${letter}` }));
+    }
+    const token = await login(app, people[0]);
+
+    const response = await search(token, { q: word });
+
+    const byName = [...people].sort((a, b) => a.name.localeCompare(b.name));
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ people: byName.slice(0, 10).map((person) => found(person, null)) });
+  });
+
   it('marca quem já participa com is_participant', async () => {
     const word = uniqueWord();
     const ana = await createPerson(app, { name: `${word} Ana` });
@@ -164,10 +194,10 @@ describe('GET /v1/people (e2e)', () => {
     });
   });
 
-  it('sem conversation_id responde 400', async () => {
+  it('com conversation_id vazio responde 400', async () => {
     const { token } = await anaWithPrivateChannel();
 
-    const response = await search(token, { q: 'ana' });
+    const response = await search(token, { q: 'ana', conversation_id: '' });
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({

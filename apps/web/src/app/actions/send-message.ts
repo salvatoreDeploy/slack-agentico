@@ -3,21 +3,22 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { sendMessage as requestSendMessage, type Message } from "../services/chat-api";
-import { channelPath } from "../utils/conversation-path";
-import { signInPath } from "../utils/return-path";
+import { safeReturnPath, signInPath } from "../utils/return-path";
 import { sessionCookieOptions } from "../utils/session-cookie";
 import { SESSION_COOKIE } from "../utils/session-cookie-name";
 
 export type SendMessageState = { status: "sent"; message: Message } | { status: "failed" };
 
 /**
- * Envia uma Mensagem pelo composer (spec da F02, "Envio otimista"). Um 401 apaga o cookie e manda
- * para Entrar com o `voltar` do Canal (LLD, "Sessão no cliente").
+ * Envia uma Mensagem pelo composer, no Canal ou na Conversa direta (spec da F02, "Envio
+ * otimista"). Um 401 apaga o cookie e manda para Entrar com o `voltar` da Conversa, que vem de quem
+ * chama e passa pela conferência de "Sessão no cliente" (LLD).
  */
 export async function sendMessage(
   conversationId: string,
   clientMessageId: string,
   body: string,
+  returnPath: string,
 ): Promise<SendMessageState> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
@@ -26,7 +27,7 @@ export async function sendMessage(
     : ({ status: "unauthenticated" } as const);
   if (result.status === "unauthenticated") {
     cookieStore.set(SESSION_COOKIE, "", { ...sessionCookieOptions(), maxAge: 0 });
-    redirect(signInPath(channelPath(conversationId)));
+    redirect(signInPath(safeReturnPath(returnPath)));
   }
   return result;
 }

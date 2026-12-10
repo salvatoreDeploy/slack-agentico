@@ -30,24 +30,32 @@ type ListedItem = { item: HistoryItem; status: MessageStatus };
 
 interface ChannelConversationProps {
   conversationId: string;
-  channelName: string;
+  /** O nome acessível da lista de Mensagens: "Mensagens de #geral". */
+  listLabel: string;
+  /** O texto do campo de Mensagem: "Mensagem para #geral". */
+  placeholder: string;
+  /** O endereço da Conversa, para o `voltar` de uma Sessão que venceu no envio. */
+  returnPath: string;
   /** A Pessoa da Sessão, autora das Mensagens que ela envia. */
   author: Message["author"];
   /** As Mensagens e os Avisos no histórico que vieram do servidor, na ordem. */
   initialMessages: HistoryItem[];
-  /** O começo do Canal, mostrado acima da primeira Mensagem quando não há páginas anteriores. */
+  /** O começo da Conversa, mostrado acima da primeira Mensagem quando não há páginas anteriores. */
   intro: ReactNode;
 }
 
 /**
- * O histórico e o composer do Canal (spec da F02, "BFF e telas"). As Mensagens enviadas nesta visita
+ * O histórico e o composer de uma Conversa, Canal ou Conversa direta (specs da F02, "BFF e telas", e
+ * da F04). As Mensagens enviadas nesta visita
  * ficam no estado local, sobre as que vieram do servidor ("Estado do cliente"). O Aviso no
  * histórico só vem do servidor e entra no separador de dia como qualquer item (spec da F03). O
  * horário e os separadores de dia só aparecem no navegador, que sabe o fuso.
  */
 export function ChannelConversation({
   conversationId,
-  channelName,
+  listLabel,
+  placeholder,
+  returnPath,
   author,
   initialMessages,
   intro,
@@ -65,7 +73,7 @@ export function ChannelConversation({
   /** Chama a Server Action com o `client_message_id` da Mensagem: a nova tentativa não duplica. */
   const deliver = useCallback(
     async (pending: Message) => {
-      const result = await sendMessage(conversationId, pending.client_message_id, pending.body).catch(
+      const result = await sendMessage(conversationId, pending.client_message_id, pending.body, returnPath).catch(
         () => ({ status: "failed" }) as const,
       );
       setStatus(
@@ -73,7 +81,7 @@ export function ChannelConversation({
         result.status === "sent" ? { message: result.message, status: "sent" } : { message: pending, status: "failed" },
       );
     },
-    [conversationId, setStatus],
+    [conversationId, returnPath, setStatus],
   );
 
   function send(body: string) {
@@ -116,7 +124,7 @@ export function ChannelConversation({
       <div className="flex flex-1 flex-col-reverse overflow-y-auto">
         <div className="flex flex-col pb-2">
           {intro}
-          <ol aria-label={`Mensagens de #${channelName}`} className="flex flex-col">
+          <ol aria-label={listLabel} className="flex flex-col">
             {listed.map(({ item, status }) => {
               const date = new Date(item.created_at);
               const day = dayKey(date);
@@ -140,7 +148,7 @@ export function ChannelConversation({
           </ol>
         </div>
       </div>
-      <MessageComposer channelName={channelName} onSend={send} inputRef={composerRef} />
+      <MessageComposer placeholder={placeholder} onSend={send} inputRef={composerRef} />
     </>
   );
 }

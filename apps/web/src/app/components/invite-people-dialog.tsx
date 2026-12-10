@@ -6,6 +6,7 @@ import { invitePeople } from "../actions/invite-people";
 import { searchPeople } from "../actions/search-people";
 import type { PersonSearchResult } from "../services/chat-api";
 import { cn } from "../utils/cn";
+import { channelPath } from "../utils/conversation-path";
 import { Avatar } from "./avatar";
 import { Button } from "./button";
 import { DialogBody, DialogClose, DialogFooter, DialogHeader } from "./dialog";
@@ -66,7 +67,7 @@ export function InvitePeopleDialog({
       return;
     }
     const timer = setTimeout(() => {
-      void searchPeople(conversationId, trimmed)
+      void searchPeople(trimmed, conversationId, channelPath(conversationId))
         .catch(() => ({ status: "failed" }) as const)
         .then((result) => {
           if (search !== latestSearch.current) {

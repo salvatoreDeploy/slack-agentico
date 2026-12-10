@@ -9,7 +9,8 @@ export interface PersonSearchResult {
   id: string;
   name: string;
   username: string;
-  isParticipant: boolean;
+  /** Se já participa da Conversa da busca; `null` na busca sem Conversa. */
+  isParticipant: boolean | null;
 }
 
 /** Qual única o banco recusou ao gravar a Pessoa, ou `null` se gravou. */
@@ -36,15 +37,16 @@ export class PeopleRepository {
    * As Pessoas cujo nome tem uma palavra que começa com o termo, ou cujo @usuário começa com ele,
    * sem diferenciar maiúsculas e acentos, em ordem de nome e, no empate, de @usuário (spec da F03,
    * "Busca de Pessoas"). O `\`, o `%` e o `_` do termo valem como texto no `LIKE`. Sem índice: a
-   * consulta varre `people`, porque o `unaccent` não é `IMMUTABLE` e o Workspace é pequeno.
+   * consulta varre `people`, porque o `unaccent` não é `IMMUTABLE` e o Workspace é pequeno. Sem a
+   * Conversa, a marca de quem participa vem nula (spec da F04, "Busca").
    */
-  async search(term: string, conversationId: string, limit: number): Promise<PersonSearchResult[]> {
-    const rows: { id: string; name: string; username: string; is_participant: boolean }[] = await this.txHost.tx.query(
+  async search(term: string, conversationId: string | null, limit: number): Promise<PersonSearchResult[]> {
+    const rows: { id: string; name: string; username: string; is_participant: boolean | null }[] = await this.txHost.tx.query(
       `SELECT person.id, person.name, person.username,
-              EXISTS (
+              CASE WHEN $2::uuid IS NULL THEN NULL ELSE EXISTS (
                 SELECT 1 FROM participations
                 WHERE participations.conversation_id = $2 AND participations.person_id = person.id
-              ) AS is_participant
+              ) END AS is_participant
        FROM people person, LATERAL (SELECT unaccent(lower($1)) AS prefix) term
        WHERE unaccent(lower(person.name)) LIKE term.prefix || '%'
           OR unaccent(lower(person.name)) LIKE '% ' || term.prefix || '%'

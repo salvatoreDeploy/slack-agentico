@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiProblemResponse } from '../common/errors/problem-response.decorator.js';
 import type { AuthenticatedRequest } from '../sessions/session.guard.js';
@@ -8,6 +8,7 @@ import {
   ChannelResponse,
   ConversationResponse,
   CreateChannelDto,
+  OpenDirectConversationDto,
   ParticipantListResponse,
   ParticipantResponse,
 } from './conversations.dto.js';
@@ -44,6 +45,25 @@ export class ConversationsController {
       body.type ?? 'public_channel',
     );
     return ChannelResponse.of(channel);
+  }
+
+  /**
+   * Abre a Conversa direta com a Pessoa: a que já existe ou uma nova, sempre com 200 (spec da F04,
+   * "Rotas da API do chat").
+   */
+  @Post('direct-conversations')
+  @HttpCode(HttpStatus.OK)
+  @ApiBody({ type: OpenDirectConversationDto })
+  @ApiOkResponse({ type: ConversationResponse })
+  @ApiProblemResponse(400, ['validation_failed', 'malformed_body'])
+  @ApiProblemResponse(401, ['unauthenticated'])
+  @ApiProblemResponse(404, ['not_found'])
+  @ApiProblemResponse(413, ['payload_too_large'])
+  async openDirectConversation(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: OpenDirectConversationDto,
+  ): Promise<ConversationResponse> {
+    return ConversationResponse.of(await this.conversations.openDirectConversation(request.person.id, body.person_id));
   }
 
   /** Um id que não é UUID recebe o mesmo 404 da Conversa inexistente (LLD, "Segurança"). */

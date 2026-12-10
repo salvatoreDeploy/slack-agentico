@@ -95,11 +95,15 @@ export class PeopleService {
   }
 
   /**
-   * A busca de Pessoas do Convite, só dentro de um Canal privado de que a Pessoa participa (spec da
-   * F03, história 7). A conferência é a do Convite: o 404 da participação vem antes do 422 do tipo.
+   * A busca de Pessoas. Com a Conversa, é a do Convite, só dentro de um Canal privado de que a
+   * Pessoa participa (spec da F03, história 7): o 404 da participação vem antes do 422 do tipo. Sem
+   * ela, vale no Workspace todo, inclusive a própria Pessoa, sem conferência (spec da F04, "Busca").
    * O termo já chega cortado e não vazio.
    */
-  async search(conversationId: string, personId: string, term: string): Promise<PersonSearchResult[]> {
+  async search(conversationId: string | undefined, personId: string, term: string): Promise<PersonSearchResult[]> {
+    if (conversationId === undefined) {
+      return this.people.search(term, null, PEOPLE_SEARCH_LIMIT);
+    }
     await this.conversations.assertCanInvite(conversationId, personId);
     return this.people.search(term, conversationId, PEOPLE_SEARCH_LIMIT);
   }

@@ -26,7 +26,7 @@ export default async function ShellLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex h-full flex-1">
       <Rail person={me.person} />
-      <Sidebar channels={channels.channels} />
+      <Sidebar channels={channels.channels} viewerId={me.person.id} />
       <main className="flex flex-1 flex-col bg-surface">{children}</main>
       <Toaster />
     </div>

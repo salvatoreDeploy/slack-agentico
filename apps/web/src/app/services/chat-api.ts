@@ -189,17 +189,37 @@ export const listChannels = cache(async (token: string): Promise<ChannelsResult>
   throw new ChatApiUnavailableError(response.status);
 });
 
-/** Uma Conversa, como `GET /v1/conversations/:id` a devolve: um Canal, público ou privado. */
-export interface Conversation {
+/** O que toda Conversa traz em `GET /v1/conversations/:id`. */
+interface ConversationBase {
   id: string;
-  type: ChannelType;
-  name: string;
-  description: string | null;
   created_at: string;
   created_by: Pick<Person, "id" | "name" | "username"> | null;
   /** Quantas Pessoas participam; a tela só a mostra no Canal privado. */
   participant_count: number;
 }
+
+/** Um Canal, público ou privado, como `GET /v1/conversations/:id` o devolve. */
+export interface ChannelConversation extends ConversationBase {
+  type: ChannelType;
+  name: string;
+  description: string | null;
+  is_self: false;
+  counterpart: null;
+}
+
+/** Uma Conversa direta, como `GET /v1/conversations/:id` a devolve (spec da F04). */
+export interface DirectConversation extends ConversationBase {
+  type: "direct_conversation";
+  name: null;
+  description: null;
+  /** Se é a Conversa da Pessoa consigo mesma. */
+  is_self: boolean;
+  /** A outra Pessoa, ou a própria na Conversa consigo mesma; nula na Conversa encerrada. */
+  counterpart: Pick<Person, "id" | "name" | "username"> | null;
+}
+
+/** Uma Conversa: um Canal ou uma Conversa direta, pelo `type`. */
+export type Conversation = ChannelConversation | DirectConversation;
 
 export type ConversationResult =
   | { status: "ok"; conversation: Conversation }
@@ -254,9 +274,10 @@ export async function listParticipants(token: string, id: string): Promise<Parti
   }
 }
 
-/** Uma Pessoa achada pela busca do Convite, como `GET /v1/people` a devolve. */
+/** Uma Pessoa achada pela busca, como `GET /v1/people` a devolve. */
 export interface PersonSearchResult extends Participant {
-  is_participant: boolean;
+  /** Se já participa do Canal do Convite; nulo na busca sem Conversa. */
+  is_participant: boolean | null;
 }
 
 export type SearchPeopleResult =
@@ -266,11 +287,19 @@ export type SearchPeopleResult =
   | { status: "unavailable" };
 
 /**
- * A busca de Pessoas do Convite: `GET /v1/people?q=&conversation_id=` (spec da F03, "Busca de
- * Pessoas"). Nunca lança; a Server Action traduz o resultado.
+ * A busca de Pessoas: `GET /v1/people?q=`, com a `conversation_id` do Convite (spec da F03, "Busca
+ * de Pessoas") ou sem ela, no Workspace todo (spec da F04, "Busca"). Nunca lança; a Server Action
+ * traduz o resultado.
  */
-export async function searchPeople(token: string, conversationId: string, term: string): Promise<SearchPeopleResult> {
-  const query = new URLSearchParams({ q: term, conversation_id: conversationId });
+export async function searchPeople(
+  token: string,
+  term: string,
+  conversationId: string | null,
+): Promise<SearchPeopleResult> {
+  const query = new URLSearchParams({ q: term });
+  if (conversationId !== null) {
+    query.set("conversation_id", conversationId);
+  }
   let response: Response;
   try {
     response = await getWithSession(`/v1/people?${query.toString()}`, token);
@@ -312,6 +341,34 @@ export async function invitePeople(
   }
   if (response.status === 200 || response.status === 201) {
     return { status: "invited" };
+  }
+  return response.status === 401 ? { status: "unauthenticated" } : { status: "failed" };
+}
+
+export type OpenDirectConversationResult =
+  | { status: "opened"; conversation: DirectConversation }
+  | { status: "unauthenticated" }
+  /** Rede, 5xx ou uma recusa da API, como a Pessoa apagada no caminho: a falha ao abrir. */
+  | { status: "failed" };
+
+/**
+ * Abre a Conversa direta com a Pessoa, a que já existe ou uma nova: `POST
+ * /v1/direct-conversations` (spec da F04, "Abrir"). Nunca lança.
+ */
+export async function openDirectConversation(token: string, personId: string): Promise<OpenDirectConversationResult> {
+  let response: Response;
+  try {
+    response = await fetch(url("/v1/direct-conversations"), {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: `${SESSION_COOKIE}=${token}` },
+      body: JSON.stringify({ person_id: personId }),
+      cache: "no-store",
+    });
+  } catch {
+    return { status: "failed" };
+  }
+  if (response.status === 200) {
+    return { status: "opened", conversation: (await response.json()) as DirectConversation };
   }
   return response.status === 401 ? { status: "unauthenticated" } : { status: "failed" };
 }

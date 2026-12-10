@@ -1,9 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Person } from '../people/person.entity.js';
 import { PersonResponse } from '../sessions/sessions.dto.js';
 import { CHANNEL_TYPES, type ChannelType, Conversation, CONVERSATION_TYPES, type ConversationType } from './conversation.entity.js';
-import type { ConversationWithCount, Participant } from './conversations.repository.js';
+import type { ConversationView, Participant } from './conversations.repository.js';
 
 /**
  * O Canal na lista da barra lateral. Todo `@ApiProperty` declara o tipo, porque o `tsx` do
@@ -27,7 +27,8 @@ export class ChannelResponse {
       id: conversation.id,
       name: conversation.name ?? '',
       description: conversation.description,
-      type: conversation.type,
+      // A lista dos Canais filtra pelos tipos de Canal: a Conversa direta não chega aqui.
+      type: conversation.type as ChannelType,
     };
   }
 }
@@ -66,7 +67,14 @@ export class ConversationCreatorResponse extends PickType(PersonResponse, ['id',
   }
 }
 
-/** Saída de `GET /v1/conversations/:id`. */
+/** A outra Pessoa da Conversa direta: a Pessoa como a API a mostra, sem o e-mail. */
+export class ConversationCounterpartResponse extends PickType(PersonResponse, ['id', 'name', 'username'] as const) {
+  static of(person: Participant): ConversationCounterpartResponse {
+    return { id: person.id, name: person.name, username: person.username };
+  }
+}
+
+/** Saída de `GET /v1/conversations/:id` e de `POST /v1/direct-conversations`. */
 export class ConversationResponse {
   @ApiProperty({ type: String, format: 'uuid' })
   id: string;
@@ -89,7 +97,18 @@ export class ConversationResponse {
   @ApiProperty({ type: Number, example: 3, description: 'Quantas Pessoas participam da Conversa' })
   participant_count: number;
 
-  static of({ conversation, participantCount }: ConversationWithCount): ConversationResponse {
+  @ApiProperty({ type: Boolean, description: 'Se é a Conversa direta da Pessoa consigo mesma' })
+  is_self: boolean;
+
+  @ApiProperty({
+    type: ConversationCounterpartResponse,
+    nullable: true,
+    description:
+      'Na Conversa direta, a outra Pessoa, ou a própria na Conversa consigo mesma; nula na Conversa encerrada e nos Canais',
+  })
+  counterpart: ConversationCounterpartResponse | null;
+
+  static of({ conversation, participantCount, isSelf, counterpart }: ConversationView): ConversationResponse {
     return {
       id: conversation.id,
       type: conversation.type,
@@ -98,8 +117,17 @@ export class ConversationResponse {
       created_at: conversation.createdAt.toISOString(),
       created_by: conversation.creator ? ConversationCreatorResponse.of(conversation.creator) : null,
       participant_count: participantCount,
+      is_self: isSelf,
+      counterpart: counterpart ? ConversationCounterpartResponse.of(counterpart) : null,
     };
   }
+}
+
+/** Entrada de `POST /v1/direct-conversations`. */
+export class OpenDirectConversationDto {
+  @ApiProperty({ type: String, format: 'uuid', description: 'A Pessoa com quem conversar; a própria abre a Conversa consigo mesma' })
+  @IsUUID('all')
+  person_id: string;
 }
 
 /** Um Participante da Conversa: a Pessoa como a API a mostra, sem o e-mail. */

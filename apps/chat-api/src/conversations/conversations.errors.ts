@@ -32,3 +32,12 @@ export class ConversationNotPrivateError extends DomainError {
     super('Só é possível convidar para um canal privado.');
   }
 }
+
+/** A Pessoa escolhida para a Conversa direta não existe, ou foi apagada (spec da F04). */
+export class PersonNotFoundError extends DomainError {
+  readonly code = 'not_found';
+
+  constructor() {
+    super('A pessoa não existe.');
+  }
+}

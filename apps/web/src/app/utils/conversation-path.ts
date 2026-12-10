@@ -13,3 +13,13 @@ export const INVITE_ON_CREATE_PARAM = "convidar";
 export function createdChannelPath(id: string): string {
   return `${channelPath(id)}?${INVITE_ON_CREATE_PARAM}=1`;
 }
+
+/** O endereço de uma Conversa direta: o id, como o do Canal (spec da F04, "Endereço"). */
+export function directConversationPath(id: string): string {
+  return `/conversas/${id}`;
+}
+
+/** O endereço certo de uma Conversa, pelo tipo dela: o do Canal ou o da Conversa direta. */
+export function conversationPath(conversation: { id: string; type: string }): string {
+  return conversation.type === "direct_conversation" ? directConversationPath(conversation.id) : channelPath(conversation.id);
+}

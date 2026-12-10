@@ -10,9 +10,19 @@ import {
   normalizeChannelDescription,
   normalizeChannelName,
 } from './channel-name.js';
-import { type ChannelType, Conversation } from './conversation.entity.js';
-import { ChannelNameTakenError, ConversationNotFoundError, ConversationNotPrivateError } from './conversations.errors.js';
-import { ConversationsRepository, type ConversationWithCount, type Participant } from './conversations.repository.js';
+import { type ChannelType, Conversation, directKeyOf } from './conversation.entity.js';
+import {
+  ChannelNameTakenError,
+  ConversationNotFoundError,
+  ConversationNotPrivateError,
+  PersonNotFoundError,
+} from './conversations.errors.js';
+import {
+  ConversationsRepository,
+  type ConversationView,
+  type ConversationWithCount,
+  type Participant,
+} from './conversations.repository.js';
 
 @Injectable()
 export class ConversationsService {
@@ -90,15 +100,57 @@ export class ConversationsService {
   }
 
   /**
-   * A Conversa, com o número de Participantes, se a Pessoa participa dela. O id malformado nem
-   * chega ao banco e recebe o mesmo erro da Conversa inexistente.
+   * A Conversa, com o número de Participantes, se a Pessoa participa dela; na Conversa direta, com a
+   * outra Pessoa, achada pelo par. O id malformado nem chega ao banco e recebe o mesmo erro da
+   * Conversa inexistente.
    */
-  async getConversation(id: string, personId: string): Promise<ConversationWithCount> {
+  async getConversation(id: string, personId: string): Promise<ConversationView> {
     const found = isUUID(id) ? await this.conversations.findParticipatedById(id, personId) : null;
     if (!found) {
       throw new ConversationNotFoundError();
     }
-    return found;
+    return this.viewOf(found, personId);
+  }
+
+  /**
+   * Abre a Conversa direta da Pessoa com a outra: a que já existe ou uma nova, com as participações
+   * das duas, ou só a dela na Conversa consigo mesma (spec da F04, "Abrir"). A outra Pessoa é
+   * travada até o fim da transação, para não ser apagada antes das participações. O par repetido é
+   * recusado pelo índice único, e não por uma leitura antes: dois pedidos simultâneos recebem a
+   * mesma Conversa.
+   */
+  @Transactional()
+  async openDirectConversation(personId: string, otherId: string): Promise<ConversationView> {
+    if (!(await this.conversations.lockPerson(otherId))) {
+      throw new PersonNotFoundError();
+    }
+    const conversation = new Conversation();
+    conversation.id = uuidv7();
+    conversation.directKey = directKeyOf(personId, otherId);
+    conversation.createdBy = personId;
+    const id = (await this.conversations.insertDirectConversation(conversation))
+      ? conversation.id
+      : await this.conversations.findIdByDirectKey(conversation.directKey);
+    if (!id) {
+      // O par existe, já que o insert o recusou, e uma Conversa direta não é apagada pelo produto.
+      throw new Error('A Conversa direta do par sumiu entre a gravação e a leitura.');
+    }
+    await this.conversations.addParticipants(id, [...new Set([personId, otherId])]);
+    return this.getConversation(id, personId);
+  }
+
+  /** A Conversa como quem pede a vê: nos Canais, sem a outra Pessoa. */
+  private async viewOf(found: ConversationWithCount, personId: string): Promise<ConversationView> {
+    const { directKey } = found.conversation;
+    if (directKey === null) {
+      return { ...found, isSelf: false, counterpart: null };
+    }
+    const [first, second] = directKey.split(':');
+    return {
+      ...found,
+      isSelf: first === second,
+      counterpart: await this.conversations.findCounterpart(directKey, personId),
+    };
   }
 
   /**
