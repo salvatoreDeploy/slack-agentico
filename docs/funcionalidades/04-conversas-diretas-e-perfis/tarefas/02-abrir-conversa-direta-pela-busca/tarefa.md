@@ -1,6 +1,6 @@
 # 02: Abrir uma Conversa direta pela busca
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** a Pessoa usa o botão da seção Conversas diretas da barra lateral, busca alguém
 por nome ou @usuário no diálogo "Nova conversa", escolhe e cai na Conversa direta com essa Pessoa,

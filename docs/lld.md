@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-04 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-09 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -157,8 +157,8 @@ novas tentativas e idempotência").
   ([ADR 0023](adr/0023-limite-de-login-por-email.md)). A regra está em "Sessão e login".
 - **Participação em Conversa:** o service de Conversas da API do chat confere a participação de
   quem pede antes de ler ou escrever numa Conversa, sem olhar o tipo, e as rotas de Mensagens o
-  chamam. Vale para o Canal público e para o Canal privado (spec da F03, "Conversas e
-  participação"); o lugar da conferência na Conversa direta está a definir, com a F04. Id
+  chamam. Vale para o Canal público, para o Canal privado e para a Conversa direta (specs da F03
+  e da F04, "Conversas e participação"). Id
   malformado, Conversa inexistente e Conversa sem participação de quem pede respondem igual, 404
   `not_found`, e nunca 403, para não revelar que a Conversa existe.
 - **Credenciais de bot e de serviço:** a forma (um segredo por processo ou por agente) está a
@@ -280,7 +280,7 @@ exigem estão em "Conceitos transversais de implementação", seção "Concorrê
 | Chat | Pessoas (perfil, papel de administrador, permissão de dados) | existe, com as colunas da F01 (schema nas migrações); o perfil, o papel e a permissão entram com as F09, F10 e F13 |
 | Chat | Sessões | existe (schema nas migrações) |
 | Chat | Tentativas de login | planejada; forma na spec da F01 |
-| Chat | Conversas (Canal público, Canal privado, Conversa direta), numa tabela com tipo ([ADR 0025](adr/0025-conversas-numa-tabela-com-tipo.md)) | existe, com os tipos `public_channel` e `private_channel` (schema nas migrações); a Conversa direta entra com a F04 |
+| Chat | Conversas (Canal público, Canal privado, Conversa direta), numa tabela com tipo ([ADR 0025](adr/0025-conversas-numa-tabela-com-tipo.md)) | existe, com os tipos `public_channel` e `private_channel` (schema nas migrações). O tipo `direct_conversation` e a coluna `direct_key`, com o par ordenado dos ids de Pessoa, o índice único parcial e o `CHECK` que a exige só na Conversa direta, estão `planejados`, com a forma no plano da F04-T02 |
 | Chat | Participação de Pessoa em Conversa | existe (schema nas migrações) |
 | Chat | Mensagens (autor pessoa ou bot, citação, marca "dados de negócio") | existe, com o autor Pessoa (schema nas migrações). O autor Bot, a citação e a marca entram com as F10, F07 e F13. A mesma tabela guarda o Aviso no histórico, com o tipo `kind` (`text` ou `invite`) e o `notice` ([ADR 0026](adr/0026-aviso-no-historico-na-tabela-das-mensagens.md)) |
 | Chat | Menções | a detalhar |
@@ -306,7 +306,11 @@ transação ([ADR 0024](adr/0024-participacao-gravada-em-canal-publico.md)); o n
 o criou e de quem foi convidado, e criar uma conta não grava a participação da Pessoa nova nele. O
 Convite grava as participações que faltam e o Aviso no histórico na mesma transação. O Aviso guarda quem convidou e quem foi
 convidado sem chave estrangeira, e apagar uma dessas Pessoas não apaga o Aviso
-([ADR 0026](adr/0026-aviso-no-historico-na-tabela-das-mensagens.md)). As leituras que valem só
+([ADR 0026](adr/0026-aviso-no-historico-na-tabela-das-mensagens.md)). A Conversa direta tem a
+participação das duas Pessoas, ou de uma só na Conversa consigo mesma, gravada ao abrir, sem o lock
+das participações; há uma só por par, pelo `direct_key`, que não tem chave estrangeira e continua
+de pé quando uma das Pessoas é apagada; criar uma conta não toca nas Conversas diretas (spec da
+F04, "Conversas e participação"). As leituras que valem só
 para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) filtram pelo tipo `text`.
 
 ## 5. Interfaces
@@ -346,16 +350,17 @@ de eventos do WebSocket estão a definir. O que já está decidido:
 | `DELETE /v1/sessions/current` | existe | Sair ("Sessão e login") |
 | `GET /v1/me` | existe | A Pessoa da Sessão |
 | `PUT /v1/me/password` | existe | Trocar a senha ("Sessão e login") |
-| `GET /v1/people` | existe | A busca de Pessoas do Convite, só dentro de um Canal privado de que quem pede participa: o termo, sem diferenciar maiúsculas e acentos, pelo começo de qualquer palavra do nome ou do @usuário, até o "Tamanho da busca de Pessoas", em ordem de nome, com a marca de quem já participa; o 404 segue "Segurança" |
+| `GET /v1/people` | existe | A busca de Pessoas do Convite, só dentro de um Canal privado de que quem pede participa: o termo, sem diferenciar maiúsculas e acentos, pelo começo de qualquer palavra do nome ou do @usuário, até o "Tamanho da busca de Pessoas", em ordem de nome, com a marca de quem já participa; o 404 segue "Segurança". Alteração `planejada` (F04): o `conversation_id` fica opcional; sem ele, a busca vale no Workspace todo, inclui quem pede e devolve `is_participant: null` |
 
 **API do chat: Conversas** (para o BFF). Das rotas que existem, a forma está no `openapi.json`;
-das planejadas, na spec da F03, até o snapshot recebê-las.
+das planejadas, nas specs da F03 e da F04, até o snapshot recebê-las.
 
 | Método e caminho | Situação | Comportamento |
 | --- | --- | --- |
 | `GET /v1/channels` | existe | Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome |
 | `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal"). Com `type: private_channel`, cria o Canal privado e grava só a participação de quem cria, sem o lock das participações |
-| `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança"; traz a `participant_count`, em toda Conversa |
+| `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança"; traz a `participant_count`, em toda Conversa. Alteração `planejada` (F04): traz `is_self` e `counterpart` em toda Conversa; na Conversa direta, a outra Pessoa, achada pelo `direct_key`, ou a própria Pessoa na Conversa consigo mesma; nos Canais, `false` e `null` |
+| `POST /v1/direct-conversations` | planejada | Abre a Conversa direta com a Pessoa do `person_id`: encontra a que existe ou a cria, com as participações, numa transação; dois pedidos simultâneos recebem a mesma; responde 200 nos dois casos; a Pessoa que não existe responde 404 `not_found` |
 | `GET /v1/conversations/:id/participants` | existe | Os Participantes da Conversa, em ordem de nome, conferindo a participação de quem pede; o 404 segue "Segurança" |
 | `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico), com as Mensagens e os Avisos no histórico na mesma ordem, pelo `kind` |
 | `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência" |
@@ -465,7 +470,8 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir (lateral) | Sessão | Conversas, com não lidas e menções; a seção Canais entra na F02, e as não lidas e menções na F06 | Abrir conversa | a detalhar |
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |
 | A definir | Sessão | Perfil próprio e de outras pessoas | Editar o próprio perfil e a presença | a detalhar |
-| A definir | Sessão | Busca de pessoas | Abrir conversa direta | a detalhar |
+| `/conversas/<id>` | Sessão | A Conversa direta (`GET /v1/conversations/:id`) | O cabeçalho com a outra Pessoa, o começo da Conversa direta (ou da Conversa consigo mesma) e as Mensagens, como no Canal. Com o id de um Canal, redireciona para `/canais/<id>`, e a página do Canal faz o contrário | planejada |
+| Diálogo na casca | Sessão | A busca de Pessoas no Workspace todo (`GET /v1/people`, sem a Conversa), pela Server Action, com a espera e o descarte do Convite | "Nova conversa", aberto pelo botão da seção Conversas diretas da barra lateral: escolher uma Pessoa abre a Conversa direta por uma Server Action (`POST /v1/direct-conversations`), que leva a `/conversas/<id>`, e o foco vai ao campo de Mensagem | planejada |
 | Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe |
 | Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação abre sozinho logo depois de criar o Canal privado: a ação de criar leva a `/canais/<id>?convidar=1`, e a página abre o diálogo com "Pular" no lugar de "Cancelar" e tira o parâmetro do endereço quando ele fecha | existe |
 | A definir | Sessão; conectar e desconectar só para administrador | Agentes e estado de conexão | Conectar e desconectar agente | a detalhar |
@@ -691,7 +697,6 @@ As decisões que mudam o desenho estão no HLD, seção 10.
 **Conceitos transversais**
 
 - [ ] Credenciais de bot (por processo ou por agente) e credencial de serviço.
-- [ ] Lugar da conferência de participação na Conversa direta (F04).
 - [ ] Função única que monta a mensagem para cada destinatário.
 - [ ] Onde a transação começa e como passa entre módulos.
 - [ ] Publicação do evento depois do commit: direta ou por tabela de saída.
