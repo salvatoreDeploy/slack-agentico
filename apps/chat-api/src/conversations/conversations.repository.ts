@@ -14,6 +14,15 @@ export interface ConversationWithCount {
 export type Participant = Pick<Person, 'id' | 'name' | 'username'>;
 
 /**
+ * A Conversa como quem pede a vê: com o número de Participantes e, na Conversa direta, a outra
+ * Pessoa (`null` quando ela foi apagada) e se é a Conversa consigo mesma.
+ */
+export interface ConversationView extends ConversationWithCount {
+  isSelf: boolean;
+  counterpart: Participant | null;
+}
+
+/**
  * Chave do lock consultivo que serializa a gravação das participações nos Canais públicos: a
  * criação de conta e a criação de Canal o tomam, para nenhuma Pessoa ficar fora de um Canal criado
  * ao mesmo tempo que ela (spec da F02, "Conversas e participação").
@@ -153,6 +162,53 @@ export class ConversationsRepository {
        ON CONFLICT DO NOTHING`,
       [conversationId],
     );
+  }
+
+  /**
+   * Se a Pessoa existe, travando a linha dela até o fim da transação atual (`FOR KEY SHARE`), para
+   * ela não ser apagada antes de as participações serem gravadas.
+   */
+  async lockPerson(personId: string): Promise<boolean> {
+    const rows: unknown[] = await this.txHost.tx.query('SELECT 1 FROM people WHERE id = $1 FOR KEY SHARE', [
+      personId,
+    ]);
+    return rows.length > 0;
+  }
+
+  /**
+   * Grava a Conversa direta; com o par já usado, não grava e devolve `false`. Um par gravado ao mesmo
+   * tempo por outra transação espera por ela no índice único e também fica de fora.
+   */
+  async insertDirectConversation(conversation: Conversation): Promise<boolean> {
+    const rows: unknown[] = await this.txHost.tx.query(
+      `INSERT INTO conversations (id, type, direct_key, created_by)
+       VALUES ($1, 'direct_conversation', $2, $3)
+       ON CONFLICT (direct_key) WHERE direct_key IS NOT NULL DO NOTHING
+       RETURNING id`,
+      [conversation.id, conversation.directKey, conversation.createdBy],
+    );
+    return rows.length > 0;
+  }
+
+  /** O id da Conversa direta do par, se ela existe. */
+  async findIdByDirectKey(directKey: string): Promise<string | null> {
+    const rows: { id: string }[] = await this.txHost.tx.query('SELECT id FROM conversations WHERE direct_key = $1', [
+      directKey,
+    ]);
+    return rows[0]?.id ?? null;
+  }
+
+  /**
+   * A outra Pessoa do par, vista por quem pede, ou a própria Pessoa na Conversa consigo mesma; `null`
+   * quando o id dela não tem mais Pessoa.
+   */
+  async findCounterpart(directKey: string, personId: string): Promise<Participant | null> {
+    const [first, second] = directKey.split(':');
+    const otherId = first === personId ? second : first;
+    const rows: Participant[] = await this.txHost.tx.query('SELECT id, name, username FROM people WHERE id = $1', [
+      otherId,
+    ]);
+    return rows[0] ?? null;
   }
 
   /** Toma o lock das participações nos Canais públicos até o fim da transação atual. */

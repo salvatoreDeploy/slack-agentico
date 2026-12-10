@@ -15,18 +15,19 @@ const MESSAGE_MAX_LENGTH = 4000;
 const COUNTER_THRESHOLD = 200;
 
 interface MessageComposerProps {
-  channelName: string;
+  /** O texto do campo vazio, que é também o nome acessível: "Mensagem para #geral". */
+  placeholder: string;
   onSend: (body: string) => void;
   /** O campo, para quem precisa devolver o foco a ele, como "Tentar de novo". */
   inputRef?: Ref<HTMLTextAreaElement>;
 }
 
 /**
- * O composer do Canal (design system, "MessageComposer"): Enter envia e Shift+Enter quebra a
+ * O composer da Conversa (design system, "MessageComposer"): Enter envia e Shift+Enter quebra a
  * linha. O contador aparece perto do `tamanho da Mensagem` e, acima dele, bloqueia o envio. Um
  * texto vazio depois do corte das pontas não envia.
  */
-export function MessageComposer({ channelName, onSend, inputRef }: MessageComposerProps) {
+export function MessageComposer({ placeholder, onSend, inputRef }: MessageComposerProps) {
   const [body, setBody] = useState("");
   const trimmed = body.trim();
   // O tamanho em UTF-16 nunca é menor que o número de grafemas: abaixo do limiar, a contagem não
@@ -57,8 +58,8 @@ export function MessageComposer({ channelName, onSend, inputRef }: MessageCompos
         <textarea
           ref={inputRef}
           id={MESSAGE_COMPOSER_ID}
-          aria-label={`Mensagem para #${channelName}`}
-          placeholder={`Mensagem para #${channelName}`}
+          aria-label={placeholder}
+          placeholder={placeholder}
           rows={1}
           value={body}
           onChange={(event) => setBody(event.target.value)}

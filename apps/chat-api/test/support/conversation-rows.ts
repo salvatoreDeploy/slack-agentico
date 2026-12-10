@@ -38,3 +38,22 @@ export async function insertChannel(
 export async function deleteChannel(id: string): Promise<void> {
   await queryUnderParticipationsLock('DELETE FROM conversations WHERE id = $1', [id]);
 }
+
+/**
+ * Grava a Conversa direta entre as duas Pessoas direto no chat_test, com as participações, para o
+ * Arrange; com a mesma Pessoa duas vezes, a Conversa consigo mesma.
+ */
+export async function insertDirectConversation(personId: string, otherId: string): Promise<string> {
+  const id = uuidv7();
+  await queryTestDatabase(
+    `INSERT INTO conversations (id, type, direct_key, created_by) VALUES ($1, 'direct_conversation', $2, $3)`,
+    [id, [personId, otherId].sort().join(':'), personId],
+  );
+  for (const participantId of new Set([personId, otherId])) {
+    await queryTestDatabase('INSERT INTO participations (conversation_id, person_id) VALUES ($1, $2)', [
+      id,
+      participantId,
+    ]);
+  }
+  return id;
+}

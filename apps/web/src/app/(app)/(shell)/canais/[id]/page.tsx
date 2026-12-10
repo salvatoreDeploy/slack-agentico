@@ -1,12 +1,11 @@
-import { SearchX } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ChannelConversation } from "../../../../components/channel-conversation";
 import { ChannelParticipants } from "../../../../components/channel-participants";
 import { ConversationHeader } from "../../../../components/conversation-header";
 import { ConversationIntro } from "../../../../components/conversation-intro";
+import { ConversationNotFound } from "../../../../components/conversation-not-found";
 import { CreatedChannelInvite } from "../../../../components/created-channel-invite";
-import { EmptyState } from "../../../../components/empty-state";
 import {
   getConversation,
   getMe,
@@ -14,14 +13,13 @@ import {
   listParticipants,
   type ParticipantsResult,
 } from "../../../../services/chat-api";
-import { INVITE_ON_CREATE_PARAM } from "../../../../utils/conversation-path";
-import { HOME_PATH } from "../../../../utils/return-path";
+import { channelPath, directConversationPath, INVITE_ON_CREATE_PARAM } from "../../../../utils/conversation-path";
 import { redirectToExpiredSession } from "../../../../utils/session-redirect";
 import { sessionToken } from "../../../../utils/session-token";
 
 export async function generateMetadata({ params }: PageProps<"/canais/[id]">): Promise<Metadata> {
   const result = await getConversation((await sessionToken()) ?? "", (await params).id);
-  return { title: result.status === "ok" ? `#${result.conversation.name}` : "Conversa não encontrada" };
+  return { title: result.status === "ok" && result.conversation.name ? `#${result.conversation.name}` : "Conversa não encontrada" };
 }
 
 /**
@@ -40,9 +38,9 @@ async function participantsOf(token: string, id: string): Promise<ParticipantsRe
 /**
  * O Canal: o cabeçalho, o histórico com o começo do Canal e o composer (spec da F02, "BFF e
  * telas"); no Canal privado, a contagem de Participantes no cabeçalho e, com `?convidar=1`, logo
- * depois de criar, "Convidar pessoas" no modo de criação (spec da F03). Uma Conversa
- * que a API não mostra (id malformado, inexistente ou sem participação) vira o estado "Conversa
- * não encontrada", dentro da casca.
+ * depois de criar, "Convidar pessoas" no modo de criação (spec da F03). O id de uma Conversa direta
+ * leva ao endereço dela (spec da F04). Uma Conversa que a API não mostra (id malformado, inexistente
+ * ou sem participação) vira o estado "Conversa não encontrada", dentro da casca.
  */
 export default async function ChannelPage({ params, searchParams }: PageProps<"/canais/[id]">) {
   const { id } = await params;
@@ -63,22 +61,12 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
     return redirectToExpiredSession();
   }
   if (result.status === "not_found" || page.status === "not_found" || participants?.status === "not_found") {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <EmptyState
-          icon={<SearchX className="size-6" aria-hidden />}
-          title="Conversa não encontrada"
-          description="Ela não existe ou você não participa dela."
-          action={
-            <Link href={HOME_PATH} className="text-body text-link hover:text-link-hover hover:underline">
-              Voltar ao início
-            </Link>
-          }
-        />
-      </div>
-    );
+    return <ConversationNotFound />;
   }
   const { conversation } = result;
+  if (conversation.type === "direct_conversation") {
+    redirect(directConversationPath(conversation.id));
+  }
   return (
     <>
       <ConversationHeader
@@ -103,7 +91,9 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
       <ChannelConversation
         key={conversation.id}
         conversationId={conversation.id}
-        channelName={conversation.name}
+        listLabel={`Mensagens de #${conversation.name}`}
+        placeholder={`Mensagem para #${conversation.name}`}
+        returnPath={channelPath(conversation.id)}
         author={me.person}
         initialMessages={page.messages}
         intro={

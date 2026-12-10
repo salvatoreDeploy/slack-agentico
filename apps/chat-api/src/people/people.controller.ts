@@ -12,15 +12,15 @@ import { PeopleService } from './people.service.js';
 export class PeopleController {
   constructor(private readonly people: PeopleService) {}
 
-  /** A busca de Pessoas do Convite (spec da F03, "Busca de Pessoas"). */
+  /** A busca de Pessoas: a do Convite, com a Conversa (spec da F03), ou no Workspace todo (spec da F04). */
   @Get()
   // Explícitos, porque o `tsx` do `pnpm openapi` não emite o tipo do `@Query()`. Os decorators
   // valem de baixo para cima: nesta ordem, o contrato lista `q` primeiro, como sai com os metadados.
   @ApiQuery({
     name: 'conversation_id',
-    required: true,
+    required: false,
     schema: { type: 'string' },
-    description: 'O Canal privado do Convite; um valor que não é UUID recebe 404',
+    description: 'O Canal privado do Convite; um valor que não é UUID recebe 404. Sem ele, a busca vale no Workspace todo',
   })
   @ApiQuery({ name: 'q', required: true, schema: { type: 'string' }, description: 'O termo; as pontas são cortadas, e o vazio é recusado' })
   @ApiOkResponse({ type: PersonSearchResponse })

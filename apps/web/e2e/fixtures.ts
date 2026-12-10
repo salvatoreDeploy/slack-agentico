@@ -25,6 +25,11 @@ export interface TestChannel {
   name: string;
 }
 
+/** Uma Conversa direta, que não tem nome: só o id. */
+export interface TestConversation {
+  id: string;
+}
+
 interface Fixtures {
   /** Uma Pessoa gravada direto no banco `chat`, apagada ao fim do teste. */
   person: TestPerson;
@@ -54,6 +59,12 @@ interface Fixtures {
    * participações e as Mensagens.
    */
   privateChannel: (participants: TestPerson[]) => Promise<TestChannel>;
+  /**
+   * Abre, direto no banco, a Conversa direta entre as duas Pessoas passadas, ou a de uma Pessoa
+   * consigo mesma, com o `direct_key` e as participações da API do chat. Ela é apagada com as
+   * Pessoas, pela limpeza do `deletePerson`.
+   */
+  directConversation: (person: TestPerson, other: TestPerson) => Promise<TestConversation>;
 }
 
 interface WorkerFixtures {
@@ -123,6 +134,10 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     }
   },
 
+  directConversation: async ({ database }, provide) => {
+    await provide((person, other) => insertDirectConversation(database, person, other));
+  },
+
   createdChannelName: async ({ database }, provide) => {
     const name = `e2e-criado-${randomUUID().slice(-12)}`;
     await provide(name);
@@ -184,6 +199,29 @@ async function insertChannel(
 }
 
 /**
+ * Grava a Conversa direta direto no banco, como o `openDirectConversation` da API do chat: o
+ * `direct_key` com os dois ids em ordem, e a participação de cada Pessoa, uma só consigo mesma.
+ */
+async function insertDirectConversation(
+  database: pg.Pool,
+  person: TestPerson,
+  other: TestPerson,
+): Promise<TestConversation> {
+  const id = randomUUID();
+  const directKey = [person.id, other.id].sort().join(":");
+  await database.query(
+    `WITH conversation AS (
+       INSERT INTO conversations (id, type, direct_key, created_by)
+       VALUES ($1, 'direct_conversation', $2, $3) RETURNING id
+     )
+     INSERT INTO participations (conversation_id, person_id)
+     SELECT conversation.id, person_id FROM conversation, unnest($4::uuid[]) AS person_id`,
+    [id, directKey, person.id, [...new Set([person.id, other.id])]],
+  );
+  return { id };
+}
+
+/**
  * A chave do lock consultivo das participações nos Canais públicos, copiada do
  * `PUBLIC_CHANNEL_PARTICIPATIONS_LOCK` do `ConversationsRepository` da API do chat.
  */
@@ -194,7 +232,7 @@ const PUBLIC_CHANNEL_PARTICIPATIONS_LOCK = 2_024_0201;
  * participações e as Mensagens dela saem junto (ON DELETE CASCADE). O `DELETE` toma o lock das
  * participações, como quem as grava (spec da F02, "Conversas e participação"): sem ele, um Canal
  * criado pela tela em outro teste podia gravar a participação desta Pessoa enquanto ela é apagada,
- * e a chave estrangeira falhava.
+ * e a chave estrangeira falhava. As Conversas diretas dela saem junto.
  */
 async function deletePerson(database: pg.Pool, person: TestPerson): Promise<void> {
   await database.query("DELETE FROM login_attempts WHERE email = $1", [person.email]);
@@ -202,6 +240,9 @@ async function deletePerson(database: pg.Pool, person: TestPerson): Promise<void
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock($1)", [PUBLIC_CHANNEL_PARTICIPATIONS_LOCK]);
+    // A Pessoa apagada só remove as participações: a Conversa direta, aberta pela fixture ou pela
+    // tela, ficaria no banco. O `direct_key` tem o id dela.
+    await client.query("DELETE FROM conversations WHERE direct_key LIKE '%' || $1 || '%'", [person.id]);
     await client.query("DELETE FROM people WHERE id = $1", [person.id]);
     await client.query("COMMIT");
   } catch (error) {
@@ -532,6 +573,82 @@ export async function routeInviteActions(
   await routeSend(page, channel, async (route) => {
     const isInvite = (route.request().postData() ?? "").includes('",["');
     const handle = isInvite ? handlers.invite : handlers.search;
+    await (handle ? handle(route) : route.continue());
+  });
+}
+
+/** "Nova conversa", na seção Conversas diretas da barra lateral. */
+export function newConversationButton(page: Page): Locator {
+  return page.getByRole("region", { name: "Conversas diretas" }).getByRole("button", { name: "Nova conversa" });
+}
+
+/** O diálogo "Nova conversa", pelo título. */
+export function newConversationDialog(page: Page): Locator {
+  return page.getByRole("dialog", { name: "Nova conversa" });
+}
+
+/** Abre "Nova conversa" pela barra lateral e espera o foco na busca. */
+export async function openNewConversation(page: Page): Promise<Locator> {
+  await newConversationButton(page).click();
+  const dialog = newConversationDialog(page);
+  await expect(dialog.getByRole("combobox", { name: "Buscar pessoas" })).toBeFocused();
+  return dialog;
+}
+
+/** O resultado de uma Pessoa na busca de "Nova conversa", pelo @usuário, que é único. */
+export function conversationResult(dialog: Locator, person: TestPerson): Locator {
+  return dialog.getByRole("listbox", { name: "Pessoas encontradas" }).getByRole("option").filter({ hasText: `@${person.username}` });
+}
+
+/** Busca a Pessoa pelo @usuário em "Nova conversa" e espera o resultado dela. */
+export async function searchConversation(dialog: Locator, person: TestPerson): Promise<Locator> {
+  await dialog.getByRole("combobox", { name: "Buscar pessoas" }).fill(person.username);
+  const option = conversationResult(dialog, person);
+  await expect(option).toHaveCount(1);
+  return option;
+}
+
+/** O campo de Mensagem da Conversa direta: o primeiro nome da outra Pessoa, ou "você". */
+export function directComposerOf(page: Page, counterpart: TestPerson, { isSelf = false } = {}): Locator {
+  const addressee = isSelf ? "você" : counterpart.name.split(" ")[0];
+  return page.getByRole("textbox", { name: `Mensagem para ${addressee}` });
+}
+
+/** A lista do histórico da Conversa direta. */
+export function directHistoryOf(page: Page, counterpart: TestPerson): Locator {
+  return page.getByRole("list", { name: `Mensagens com ${counterpart.name}` });
+}
+
+/** O padrão do endereço de uma Conversa direta. */
+export const DIRECT_CONVERSATION_PATH = new RegExp(`/conversas/(${CHANNEL_ID_PATTERN})$`);
+
+/**
+ * Confere que a página está na Conversa direta pronta: o endereço, o cabeçalho com o nome e o
+ * @usuário da outra Pessoa, e o título, que chega por streaming depois do conteúdo.
+ */
+export async function expectDirectConversation(
+  page: Page,
+  counterpart: TestPerson,
+  { isSelf = false } = {},
+): Promise<void> {
+  await expect(page).toHaveURL(DIRECT_CONVERSATION_PATH);
+  const heading = isSelf ? `${counterpart.name} (você)` : counterpart.name;
+  await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(`@${counterpart.username}`, { exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(`${counterpart.name} · Full Cycle Chat`);
+}
+
+/**
+ * Intercepta as Server Actions de "Nova conversa" em qualquer página. A busca e a abertura vão ao
+ * mesmo endereço, e o corpo as separa: o da busca leva a Conversa nula no meio dos argumentos.
+ */
+export async function routeNewConversationActions(
+  page: Page,
+  handlers: { search?: (route: Route) => Promise<void>; open?: (route: Route) => Promise<void> },
+): Promise<void> {
+  await routeServerAction(page, "**/*", async (route) => {
+    const isSearch = (route.request().postData() ?? "").includes(",null,");
+    const handle = isSearch ? handlers.search : handlers.open;
     await (handle ? handle(route) : route.continue());
   });
 }
