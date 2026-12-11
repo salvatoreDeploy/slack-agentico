@@ -189,6 +189,35 @@ export const listChannels = cache(async (token: string): Promise<ChannelsResult>
   throw new ChatApiUnavailableError(response.status);
 });
 
+/** Uma Conversa direta da barra lateral, como `GET /v1/direct-conversations` a devolve (spec da F04). */
+export interface DirectConversationListItem {
+  id: string;
+  is_self: boolean;
+  /** A outra Pessoa, ou a própria na Conversa consigo mesma; nula na Conversa encerrada. */
+  counterpart: Pick<Person, "id" | "name" | "username"> | null;
+}
+
+export type DirectConversationsResult =
+  | { status: "ok"; directConversations: DirectConversationListItem[] }
+  | { status: "unauthenticated" };
+
+/**
+ * As Conversas diretas da barra lateral, só as com Mensagem e na ordem da lista:
+ * `GET /v1/direct-conversations`. O `cache()` do React faz uma chamada só por requisição. Lança
+ * `ChatApiUnavailableError` numa falha de rede ou num 5xx.
+ */
+export const listDirectConversations = cache(async (token: string): Promise<DirectConversationsResult> => {
+  const response = await getWithSession("/v1/direct-conversations", token);
+  if (response.status === 200) {
+    const body = (await response.json()) as { direct_conversations: DirectConversationListItem[] };
+    return { status: "ok", directConversations: body.direct_conversations };
+  }
+  if (response.status === 401) {
+    return { status: "unauthenticated" };
+  }
+  throw new ChatApiUnavailableError(response.status);
+});
+
 /** O que toda Conversa traz em `GET /v1/conversations/:id`. */
 interface ConversationBase {
   id: string;

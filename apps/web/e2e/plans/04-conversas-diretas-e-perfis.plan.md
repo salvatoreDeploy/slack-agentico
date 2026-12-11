@@ -20,6 +20,8 @@ dela.
   pronta (o endereço, o cabeçalho e o título) e acham o campo de Mensagem e o histórico dela.
 - `routeNewConversationActions`: intercepta as Server Actions da busca e da abertura, separadas pelo
   corpo da chamada (o da busca leva a Conversa nula entre os argumentos).
+- `directConversationsSection` e `directConversationLink`: acham a seção Conversas diretas da barra
+  lateral e a linha de uma Pessoa nela, pelo nome, com "(você)" na própria.
 
 ## 1. Abrir uma Conversa direta pela busca (F04-T02)
 
@@ -137,3 +139,42 @@ Steps:
 1. Abrir "Nova conversa", buscar a `person` e rodar o axe-core com o resultado na tela.
 
 Expected: nenhuma violação.
+
+## 2. Conversas diretas na barra lateral (F04-T03)
+
+### 2.1 barra-lateral-na-ordem
+
+**File:** `e2e/04-conversas-diretas-e-perfis/barra-lateral-na-ordem.spec.ts`
+
+Steps:
+1. Abrir, pela fixture `directConversation`, as Conversas diretas da `person` com a `extraPerson`,
+   consigo mesma e com a `otherPerson`, e gravar uma Mensagem em cada uma.
+2. Abrir o endereço da Conversa direta com a `otherPerson`.
+
+Expected: na seção Conversas diretas, as linhas "Ana Teste (você)", "Bruno Outro" e "Carla Extra",
+nessa ordem; a de Bruno com `aria-current="page"` e a própria sem; "Nova conversa" no último item da
+seção.
+
+### 2.2 sair-sem-escrever-some-da-barra-lateral
+
+**File:** `e2e/04-conversas-diretas-e-perfis/sair-sem-escrever-some-da-barra-lateral.spec.ts`
+
+Steps:
+1. Abrir "Nova conversa", buscar a `otherPerson` e escolhê-la.
+2. Clicar em "geral" na seção Canais.
+
+Expected: no passo 1, a linha da `otherPerson` na seção, com `aria-current="page"`; no passo 2, o
+`#geral` aberto e a linha fora da seção.
+
+### 2.3 escrever-e-a-outra-pessoa-ve
+
+**File:** `e2e/04-conversas-diretas-e-perfis/escrever-e-a-outra-pessoa-ve.spec.ts`
+
+Steps:
+1. Abrir "Nova conversa", buscar a `otherPerson`, escolhê-la e enviar a primeira Mensagem.
+2. Depois da confirmação, clicar em "geral" na seção Canais.
+3. Num contexto novo do navegador, entrar com a `otherPerson` e clicar na linha da `person` na seção
+   Conversas diretas.
+
+Expected: no passo 2, a linha da `otherPerson` ainda na seção; no passo 3, a linha "Ana Teste" na
+seção da `otherPerson` e, depois do clique, a Conversa direta com a Mensagem no histórico.

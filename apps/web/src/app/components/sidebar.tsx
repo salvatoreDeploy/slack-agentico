@@ -1,8 +1,8 @@
-import type { Channel } from "../services/chat-api";
+import type { Channel, DirectConversationListItem } from "../services/chat-api";
 import { channelPath } from "../utils/conversation-path";
 import { ChannelIcon } from "./channel-icon";
 import { CreateChannelDialog } from "./create-channel-dialog";
-import { NewConversationDialog } from "./new-conversation-dialog";
+import { DirectConversationsSection } from "./direct-conversations-section";
 import { SidebarRow } from "./sidebar-row";
 import { SidebarSection } from "./sidebar-section";
 
@@ -11,15 +11,17 @@ const WORKSPACE_NAME = "Full Cycle";
 
 interface SidebarProps {
   channels: Channel[];
+  /** As Conversas diretas com Mensagem, na ordem da API. */
+  directConversations: DirectConversationListItem[];
   /** A Pessoa da Sessão, marcada com "(você)" na busca de "Nova conversa". */
   viewerId: string;
 }
 
 /**
  * Lista de conversas: o cabeçalho do Workspace, a seção Canais (F02), com "Adicionar canal" no fim,
- * e a seção Conversas diretas (F04), por enquanto só com "Nova conversa". Os Agentes entram com a F10.
+ * e a seção Conversas diretas (F04), com "Nova conversa" no fim. Os Agentes entram com a F10.
  */
-export function Sidebar({ channels, viewerId }: SidebarProps) {
+export function Sidebar({ channels, directConversations, viewerId }: SidebarProps) {
   return (
     <aside aria-label="Conversas" className="flex w-sidebar shrink-0 flex-col bg-sidebar">
       <header className="flex h-header items-center border-b border-sidebar-border pr-2 pl-4">
@@ -38,11 +40,7 @@ export function Sidebar({ channels, viewerId }: SidebarProps) {
             <CreateChannelDialog />
           </li>
         </SidebarSection>
-        <SidebarSection title="Conversas diretas">
-          <li>
-            <NewConversationDialog viewerId={viewerId} />
-          </li>
-        </SidebarSection>
+        <DirectConversationsSection directConversations={directConversations} viewerId={viewerId} />
       </nav>
     </aside>
   );

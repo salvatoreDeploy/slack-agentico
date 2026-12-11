@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-09 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-11 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -361,6 +361,7 @@ das planejadas, nas specs da F03 e da F04, até o snapshot recebê-las.
 | `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal"). Com `type: private_channel`, cria o Canal privado e grava só a participação de quem cria, sem o lock das participações |
 | `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança"; traz a `participant_count`, `is_self` e `counterpart` em toda Conversa; na Conversa direta, a outra Pessoa, achada pelo `direct_key`, ou a própria Pessoa na Conversa consigo mesma; nos Canais, `false` e `null` |
 | `POST /v1/direct-conversations` | existe | Abre a Conversa direta com a Pessoa do `person_id`: encontra a que existe ou a cria, com as participações, numa transação; dois pedidos simultâneos recebem a mesma; responde 200 nos dois casos; a Pessoa que não existe responde 404 `not_found` |
+| `GET /v1/direct-conversations` | existe | As Conversas diretas da barra lateral: só as de que a Pessoa participa com ao menos uma Mensagem (`kind = text`), cada uma com `is_self` e `counterpart`; a Conversa consigo mesma primeiro, depois as outras pelo nome da outra Pessoa, com o @usuário como desempate, e as encerradas por último (spec da F04, "Rotas da API do chat") |
 | `GET /v1/conversations/:id/participants` | existe | Os Participantes da Conversa, em ordem de nome, conferindo a participação de quem pede; o 404 segue "Segurança" |
 | `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico), com as Mensagens e os Avisos no histórico na mesma ordem, pelo `kind` |
 | `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência" |
@@ -471,6 +472,7 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |
 | A definir | Sessão | Perfil próprio e de outras pessoas | Editar o próprio perfil e a presença | a detalhar |
 | `/conversas/<id>` | Sessão | A Conversa direta (`GET /v1/conversations/:id`) | O cabeçalho com a outra Pessoa, o começo da Conversa direta (ou da Conversa consigo mesma) e as Mensagens, como no Canal. Com o id de um Canal, redireciona para `/canais/<id>`, e a página do Canal faz o contrário | existe |
+| Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. A primeira Mensagem revalida o layout, e a linha passa a vir da API | existe |
 | Diálogo na casca | Sessão | A busca de Pessoas no Workspace todo (`GET /v1/people`, sem a Conversa), pela Server Action, com a espera e o descarte do Convite | "Nova conversa", aberto pelo botão da seção Conversas diretas da barra lateral: escolher uma Pessoa abre a Conversa direta por uma Server Action (`POST /v1/direct-conversations`), que leva a `/conversas/<id>`, e o foco vai ao campo de Mensagem | existe |
 | Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe |
 | Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação abre sozinho logo depois de criar o Canal privado: a ação de criar leva a `/canais/<id>?convidar=1`, e a página abre o diálogo com "Pular" no lugar de "Cancelar" e tira o parâmetro do endereço quando ele fecha | existe |

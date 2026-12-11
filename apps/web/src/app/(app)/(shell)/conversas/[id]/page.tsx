@@ -4,6 +4,7 @@ import { ChannelConversation } from "../../../../components/channel-conversation
 import { ConversationNotFound } from "../../../../components/conversation-not-found";
 import { DirectConversationHeader } from "../../../../components/direct-conversation-header";
 import { DirectConversationIntro } from "../../../../components/direct-conversation-intro";
+import { RegisterOpenDirectConversation } from "../../../../components/open-direct-conversation-context";
 import { getConversation, getMe, listMessages } from "../../../../services/chat-api";
 import { channelPath, directConversationPath } from "../../../../utils/conversation-path";
 import { redirectToExpiredSession } from "../../../../utils/session-redirect";
@@ -46,6 +47,7 @@ export default async function DirectConversationPage({ params }: PageProps<"/con
   }
   return (
     <>
+      <RegisterOpenDirectConversation conversation={{ id: conversation.id, is_self: isSelf, counterpart }} />
       <DirectConversationHeader counterpart={counterpart} isSelf={isSelf} />
       <ChannelConversation
         key={conversation.id}
