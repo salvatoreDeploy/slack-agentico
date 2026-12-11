@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { isEmail } from 'class-validator';
+import { isEmail, isUUID } from 'class-validator';
 import { v7 as uuidv7 } from 'uuid';
 import { FieldError, ValidationFailedError } from '../common/errors/validation-failed.error.js';
+import { PersonNotFoundError } from '../conversations/conversations.errors.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { PEOPLE_SEARCH_LIMIT } from './people.dto.js';
 import { EmailTakenError, UsernameTakenError } from './people.errors.js';
@@ -92,6 +93,18 @@ export class PeopleService {
    */
   findByIds(ids: string[]): Promise<Person[]> {
     return this.people.findByIds(ids);
+  }
+
+  /**
+   * O perfil de uma Pessoa, que qualquer Pessoa com Sessão lê (spec da F04, "Perfil"). O id que não
+   * é UUID, o que não tem Pessoa e o da Pessoa apagada são recusados com o mesmo erro.
+   */
+  async findProfile(id: string): Promise<Person> {
+    const person = isUUID(id) ? await this.people.findById(id) : null;
+    if (person === null) {
+      throw new PersonNotFoundError();
+    }
+    return person;
   }
 
   /**

@@ -5,6 +5,7 @@ import { App } from 'supertest/types.js';
 import { createPerson, login, sessionCookie, type TestPerson } from './support/auth-routes.js';
 import { insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
+import { deletePerson } from './support/message-rows.js';
 import { closeTestDatabase } from './support/test-database.js';
 
 /**
@@ -244,5 +245,71 @@ describe('GET /v1/people (e2e)', () => {
       .query({ q: 'ana', conversation_id: channel.id });
 
     expect(response.status).toBe(401);
+  });
+});
+
+describe('GET /v1/people/:id (e2e)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await closeTestDatabase();
+  });
+
+  function profile(token: string, id: string) {
+    return request(app.getHttpServer()).get(`/v1/people/${id}`).set('Cookie', sessionCookie(token));
+  }
+
+  it('responde com o perfil de outra Pessoa', async () => {
+    const ana = await createPerson(app);
+    const bruno = await createPerson(app);
+    const token = await login(app, ana);
+
+    const response = await profile(token, bruno.id);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ person: { id: bruno.id, name: bruno.name, username: bruno.username } });
+  });
+
+  it('responde com o próprio perfil', async () => {
+    const ana = await createPerson(app);
+    const token = await login(app, ana);
+
+    const response = await profile(token, ana.id);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ person: { id: ana.id, name: ana.name, username: ana.username } });
+  });
+
+  it.each([
+    ['o id malformado', () => Promise.resolve('nao-e-uuid')],
+    ['o id sem Pessoa', () => Promise.resolve(randomUUID())],
+    [
+      'o id da Pessoa apagada',
+      async () => {
+        const gone = await createPerson(app);
+        await deletePerson(gone.id);
+        return gone.id;
+      },
+    ],
+  ])('%s responde 404 not_found', async (_case, idOf) => {
+    const ana = await createPerson(app);
+    const token = await login(app, ana);
+    const id = await idOf();
+
+    const response = await profile(token, id);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      type: 'about:blank',
+      title: 'Not Found',
+      status: 404,
+      code: 'not_found',
+      detail: 'A pessoa não existe.',
+    });
   });
 });
