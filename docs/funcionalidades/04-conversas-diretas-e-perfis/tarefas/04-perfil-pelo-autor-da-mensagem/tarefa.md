@@ -1,6 +1,6 @@
 # 04: Perfil pelo autor da Mensagem
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** num Canal ou numa Conversa direta, a Pessoa clica no nome ou no avatar de quem
 escreveu uma Mensagem e vê o perfil dessa Pessoa num painel ao lado da Conversa, com o nome, o

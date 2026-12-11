@@ -88,7 +88,7 @@ Os módulos das outras funcionalidades entram com elas.
 
 | Módulo | Responsabilidade | Situação |
 | --- | --- | --- |
-| `people` | Pessoas: criar, buscar por e-mail, trocar a senha, e a busca de Pessoas do Convite, que confere a participação e o tipo do Canal pelo `conversations` | existe |
+| `people` | Pessoas: criar, buscar por e-mail, trocar a senha, e a busca de Pessoas do Convite, que confere a participação e o tipo do Canal pelo `conversations` | existe. Alteração `planejada`: o perfil de uma Pessoa (`GET /v1/people/:id`), sem conferir Conversa |
 | `sessions` | Login, limite de tentativas, validação, renovação e revogação da Sessão ("Sessão e login"); o guard global que exige Sessão, com o decorator `@Public()` nas rotas abertas | existe |
 | `accounts` | O comando de contas, fora do HTTP | existe, com as operações `create`, `reset-password`, `revoke-sessions` e `purge-expired-sessions` |
 | `conversations` | Conversas, Canais e participação: lista os Canais da Pessoa, lê uma Conversa conferindo a participação e grava as participações | existe |
@@ -351,6 +351,7 @@ de eventos do WebSocket estão a definir. O que já está decidido:
 | `GET /v1/me` | existe | A Pessoa da Sessão |
 | `PUT /v1/me/password` | existe | Trocar a senha ("Sessão e login") |
 | `GET /v1/people` | existe | A busca de Pessoas: o termo, sem diferenciar maiúsculas e acentos, pelo começo de qualquer palavra do nome ou do @usuário, até o "Tamanho da busca de Pessoas", em ordem de nome. Com o `conversation_id`, a do Convite, só dentro de um Canal privado de que quem pede participa, com a marca de quem já participa; o 404 segue "Segurança". Sem ele, a de "Nova conversa", no Workspace todo, inclusive quem pede, com `is_participant: null` |
+| `GET /v1/people/:id` | planejada | O perfil de uma Pessoa, `{ id, name, username }`, que qualquer Pessoa com Sessão lê. O id malformado, o que não tem Pessoa e o de uma Pessoa apagada respondem 404 `not_found` ("Segurança"). Cargo, telefone, Status e Presença entram com a F09. A forma fica na spec da F04, "Rotas da API do chat", até o snapshot recebê-la |
 
 **API do chat: Conversas** (para o BFF). Das rotas que existem, a forma está no `openapi.json`;
 das planejadas, nas specs da F03 e da F04, até o snapshot recebê-las.
@@ -470,7 +471,7 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir | Sessão | Histórico da conversa | Enviar, editar, apagar, citar; "digitando"; botões de resposta pronta | a detalhar |
 | A definir (lateral) | Sessão | Conversas, com não lidas e menções; a seção Canais entra na F02, e as não lidas e menções na F06 | Abrir conversa | a detalhar |
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |
-| A definir | Sessão | Perfil próprio e de outras pessoas | Editar o próprio perfil e a presença | a detalhar |
+| Painel na casca | Sessão | O perfil da Pessoa (`GET /v1/people/:id`), por uma Server Action chamada pelo painel | Aberto pelo nome ou pelo avatar do autor de uma Mensagem, à direita da Conversa; com o painel aberto, troca a Pessoa. Fecha com Esc, com "Fechar perfil" e quando o endereço muda, e o foco volta a quem o abriu. "Enviar mensagem" abre a Conversa direta pela Server Action de "Nova conversa". Editar o próprio perfil e a Presença fica com a F09 | planejada |
 | `/conversas/<id>` | Sessão | A Conversa direta (`GET /v1/conversations/:id`) | O cabeçalho com a outra Pessoa, o começo da Conversa direta (ou da Conversa consigo mesma) e as Mensagens, como no Canal. Com o id de um Canal, redireciona para `/canais/<id>`, e a página do Canal faz o contrário | existe |
 | Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. A primeira Mensagem revalida o layout, e a linha passa a vir da API | existe |
 | Diálogo na casca | Sessão | A busca de Pessoas no Workspace todo (`GET /v1/people`, sem a Conversa), pela Server Action, com a espera e o descarte do Convite | "Nova conversa", aberto pelo botão da seção Conversas diretas da barra lateral: escolher uma Pessoa abre a Conversa direta por uma Server Action (`POST /v1/direct-conversations`), que leva a `/conversas/<id>`, e o foco vai ao campo de Mensagem | existe |
