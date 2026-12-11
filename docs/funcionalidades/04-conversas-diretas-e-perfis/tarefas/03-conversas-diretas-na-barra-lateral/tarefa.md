@@ -1,6 +1,6 @@
 # 03: Conversas diretas na barra lateral
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** a seção Conversas diretas da barra lateral mostra as Conversas diretas da
 Pessoa que têm Mensagem, com a Conversa consigo mesma em primeiro e as outras em ordem de nome. A

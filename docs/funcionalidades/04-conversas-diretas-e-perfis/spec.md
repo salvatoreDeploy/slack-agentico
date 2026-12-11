@@ -201,8 +201,8 @@ está na rule de testes da API e no `apps/web/AGENTS.md`, "Testes de ponta a pon
 - os testes de ponta a ponta da API, o ponto principal;
 - o Playwright na web.
 
-A F04 não tem regra pura na web que peça teste de unidade: a ordem e a visibilidade da barra
-lateral ficam na API.
+A ordem e a visibilidade da lista da barra lateral ficam na API. A web só posiciona a Conversa
+direta aberta e vazia, que a API não traz, com uma função pura que tem teste de unidade.
 
 **API do chat, testes de ponta a ponta por HTTP com banco real:**
 
