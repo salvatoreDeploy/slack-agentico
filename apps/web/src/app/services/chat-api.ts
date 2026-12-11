@@ -342,6 +342,39 @@ export async function searchPeople(
   return response.status === 401 ? { status: "unauthenticated" } : { status: "unavailable" };
 }
 
+/** O perfil de uma Pessoa, como `GET /v1/people/:id` o devolve; cargo, telefone, Status e Presença entram com a F09. */
+export type PersonProfile = Participant;
+
+export type PersonProfileResult =
+  | { status: "ok"; person: PersonProfile }
+  /** O id malformado, o que não tem Pessoa e o da Pessoa apagada. */
+  | { status: "not_found" }
+  | { status: "unauthenticated" }
+  /** Rede ou 5xx: o painel mostra o erro ao carregar. */
+  | { status: "unavailable" };
+
+/** O perfil de uma Pessoa: `GET /v1/people/:id` (spec da F04, "Perfil"). Nunca lança. */
+export async function getPerson(token: string, id: string): Promise<PersonProfileResult> {
+  let response: Response;
+  try {
+    response = await getWithSession(`/v1/people/${encodeURIComponent(id)}`, token);
+  } catch {
+    return { status: "unavailable" };
+  }
+  switch (response.status) {
+    case 200: {
+      const body = (await response.json()) as { person: PersonProfile };
+      return { status: "ok", person: body.person };
+    }
+    case 404:
+      return { status: "not_found" };
+    case 401:
+      return { status: "unauthenticated" };
+    default:
+      return { status: "unavailable" };
+  }
+}
+
 export type InvitePeopleResult =
   | { status: "invited" }
   | { status: "unauthenticated" }

@@ -1,10 +1,10 @@
 import { CircleAlert } from "lucide-react";
-import { memo } from "react";
+import { memo, useRef } from "react";
 import type { Message } from "../services/chat-api";
 import { cn } from "../utils/cn";
 import { formatTime } from "../utils/message-time";
-import { Avatar } from "./avatar";
 import { Button } from "./button";
+import { MessageAuthorAvatar, MessageAuthorName } from "./message-author";
 import { MessageText } from "./message-text";
 
 /** O estado de envio de uma Mensagem (design system, "MessageItem"). */
@@ -26,19 +26,21 @@ interface MessageItemProps {
  * Uma Mensagem no layout `full`: o avatar no "gutter", o nome e o horário, e o texto (frame
  * "Conversa / Estrutura / Canal público"). `sending` fica com a opacidade do frame "Conversa /
  * Mensagem / Enviando"; `failed` mostra o aviso e "Tentar de novo" do frame "Conversa / Mensagem /
- * Falha no envio", sem o "Descartar", que fica fora da F02.
+ * Falha no envio", sem o "Descartar", que fica fora da F02. O avatar e o nome do autor abrem o
+ * painel de perfil (spec da F04).
  * Memorizado, para as Mensagens já confirmadas não renderizarem de novo a cada envio.
  */
 export const MessageItem = memo(function MessageItem({ message, status, showTime, onRetry }: MessageItemProps) {
+  const authorNameRef = useRef<HTMLButtonElement>(null);
   return (
     <li
       aria-busy={status === "sending" || undefined}
-      className={cn("flex gap-2 px-5 py-1", status === "sending" && "opacity-60")}
+      className={cn("group flex gap-2 px-5 py-1", status === "sending" && "opacity-60")}
     >
-      <Avatar id={message.author.id} name={message.author.name} />
+      <MessageAuthorAvatar author={message.author} nameRef={authorNameRef} />
       <div className="flex min-w-0 flex-1 flex-col">
         <p className="flex items-baseline gap-2">
-          <span className="text-body font-bold text-fg">{message.author.name}</span>
+          <MessageAuthorName author={message.author} nameRef={authorNameRef} />
           <time dateTime={message.created_at} className="text-caption text-fg-muted">
             {showTime ? formatTime(message.created_at) : ""}
           </time>

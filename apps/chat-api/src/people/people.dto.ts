@@ -3,6 +3,7 @@ import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { PersonResponse } from '../sessions/sessions.dto.js';
 import type { PersonSearchResult } from './people.repository.js';
+import type { Person } from './person.entity.js';
 
 /** `tamanho da busca de Pessoas`: quantas Pessoas uma busca devolve (LLD, "Valores e configuração"). */
 export const PEOPLE_SEARCH_LIMIT = 10;
@@ -42,4 +43,17 @@ export class PersonSearchResultResponse extends PickType(PersonResponse, ['id', 
 export class PersonSearchResponse {
   @ApiProperty({ type: [PersonSearchResultResponse] })
   people: PersonSearchResultResponse[];
+}
+
+/** O perfil de uma Pessoa: o nome e o @usuário, sem o e-mail. Cargo, telefone, Status e Presença entram com a F09. */
+export class PersonSummaryResponse extends PickType(PersonResponse, ['id', 'name', 'username'] as const) {
+  static of(person: Person): PersonSummaryResponse {
+    return { id: person.id, name: person.name, username: person.username };
+  }
+}
+
+/** Saída de `GET /v1/people/:id`. */
+export class PersonProfileResponse {
+  @ApiProperty({ type: PersonSummaryResponse })
+  person: PersonSummaryResponse;
 }

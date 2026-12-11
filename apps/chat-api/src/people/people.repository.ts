@@ -28,6 +28,11 @@ export class PeopleRepository {
     return this.people.findOneBy({ email });
   }
 
+  /** A Pessoa do id, ou `null` se ela não existe, inclusive a que foi apagada. */
+  findById(id: string): Promise<Person | null> {
+    return this.people.findOneBy({ id });
+  }
+
   /** As Pessoas que existem entre os ids, em qualquer ordem; as que não existem ficam de fora. */
   findByIds(ids: string[]): Promise<Person[]> {
     return ids.length === 0 ? Promise.resolve([]) : this.people.findBy({ id: In(ids) });

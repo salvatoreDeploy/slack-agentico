@@ -8,6 +8,7 @@ import { openDirectConversation } from "../actions/open-direct-conversation";
 import { searchPeople } from "../actions/search-people";
 import type { PersonSearchResult } from "../services/chat-api";
 import { cn } from "../utils/cn";
+import { focusComposerWhenReady } from "../utils/focus-composer";
 import { Avatar } from "./avatar";
 import { Dialog, DialogBody, DialogContent, DialogHeader } from "./dialog";
 import { MESSAGE_COMPOSER_ID } from "./message-composer";
@@ -82,36 +83,6 @@ export function NewConversationDialog({ viewerId }: NewConversationDialogProps) 
       </DialogContent>
     </Dialog>
   );
-}
-
-/** Quanto o diálogo espera o campo de Mensagem da Conversa aparecer, depois de fechar. */
-const COMPOSER_WAIT_MS = 5000;
-
-/**
- * Leva o foco ao campo de Mensagem quando ele aparece. O endereço muda antes da Conversa carregar,
- * com o carregamento da casca no lugar dela: o campo pode ainda não existir, e o da página anterior
- * pode ainda estar no DOM.
- */
-function focusComposerWhenReady(previous: HTMLElement | null) {
-  const focus = () => {
-    const composer = document.getElementById(MESSAGE_COMPOSER_ID);
-    if (!composer || composer === previous) {
-      return false;
-    }
-    composer.focus();
-    return true;
-  };
-  if (focus()) {
-    return;
-  }
-  const observer = new MutationObserver(() => {
-    if (focus()) {
-      observer.disconnect();
-      clearTimeout(timer);
-    }
-  });
-  const timer = setTimeout(() => observer.disconnect(), COMPOSER_WAIT_MS);
-  observer.observe(document.body, { childList: true, subtree: true });
 }
 
 interface NewConversationSearchProps {

@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { OpenDirectConversationProvider } from "../../components/open-direct-conversation-context";
+import { ProfilePanel } from "../../components/profile-panel";
+import { ProfilePanelProvider } from "../../components/profile-panel-context";
 import { Rail } from "../../components/rail";
 import { Sidebar } from "../../components/sidebar";
 import { Toaster } from "../../components/toaster";
@@ -12,7 +14,7 @@ import { sessionToken } from "../../utils/session-token";
  * A casca das telas com Sessão. Confere a Sessão de verdade na API do chat; um 401 passa pelo
  * Route Handler que apaga o cookie, porque um Server Component não grava cookie (LLD, "Sessão no
  * cliente"). Uma falha de rede ou um 5xx sobe para a porta "Erro de sessão". Carrega também os
- * Canais e as Conversas diretas da barra lateral.
+ * Canais e as Conversas diretas da barra lateral, e guarda o painel de perfil, ao lado da Conversa.
  */
 export default async function ShellLayout({ children }: LayoutProps<"/">) {
   const token = await sessionToken();
@@ -34,16 +36,19 @@ export default async function ShellLayout({ children }: LayoutProps<"/">) {
 
   return (
     <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
-      <div className="flex h-full flex-1">
-        <Rail person={me.person} />
-        <Sidebar
-          channels={channels.channels}
-          directConversations={directConversations.directConversations}
-          viewerId={me.person.id}
-        />
-        <main className="flex flex-1 flex-col bg-surface">{children}</main>
-        <Toaster />
-      </div>
+      <ProfilePanelProvider>
+        <div className="flex h-full flex-1">
+          <Rail person={me.person} />
+          <Sidebar
+            channels={channels.channels}
+            directConversations={directConversations.directConversations}
+            viewerId={me.person.id}
+          />
+          <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
+          <ProfilePanel />
+          <Toaster />
+        </div>
+      </ProfilePanelProvider>
     </OpenDirectConversationProvider>
   );
 }

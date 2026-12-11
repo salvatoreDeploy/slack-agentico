@@ -663,3 +663,31 @@ export function directConversationLink(page: Page, person: TestPerson, { isSelf 
   const name = isSelf ? `${person.name} (você)` : person.name;
   return directConversationsSection(page).getByRole("link", { name, exact: true });
 }
+
+/** O painel de perfil, ao lado da Conversa. */
+export function profilePanel(page: Page): Locator {
+  return page.getByRole("complementary", { name: "Perfil" });
+}
+
+/** O botão do nome do autor de uma Mensagem no histórico, que abre o painel de perfil. */
+export function messageAuthor(history: Locator, person: TestPerson): Locator {
+  return history.getByRole("button", { name: person.name, exact: true }).first();
+}
+
+/** O avatar do autor de uma Mensagem no histórico, que também abre o painel, fora do Tab e do leitor de tela. */
+export function messageAuthorAvatar(history: Locator, person: TestPerson): Locator {
+  return history
+    .getByRole("listitem")
+    .filter({ has: history.page().getByRole("button", { name: person.name, exact: true }) })
+    .first()
+    .locator("button[aria-hidden]");
+}
+
+/** Confere o perfil pronto no painel: o nome, o @usuário e os campos da F09 em "—". */
+export async function expectProfile(panel: Locator, person: TestPerson): Promise<void> {
+  await expect(panel.getByText(person.name, { exact: true })).toBeVisible();
+  await expect(panel.getByText(`@${person.username}`, { exact: true })).toBeVisible();
+  for (const label of ["Cargo", "Telefone", "Status", "Presença"]) {
+    await expect(panel.locator("dt", { hasText: label }).locator("xpath=following-sibling::dd[1]")).toHaveText("—");
+  }
+}
