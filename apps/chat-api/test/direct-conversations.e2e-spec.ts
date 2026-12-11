@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { createPerson, login, sessionCookie, type TestPerson } from './support/auth-routes.js';
-import { insertDirectConversation } from './support/conversation-rows.js';
+import { insertChannel, insertDirectConversation } from './support/conversation-rows.js';
+import { insertInviteNotice, insertMessages } from './support/message-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { closeTestDatabase, queryTestDatabase } from './support/test-database.js';
 
@@ -222,5 +223,93 @@ describe('Conversa direta por GET /v1/conversations/:id (e2e)', () => {
     });
     const messages = await queryTestDatabase('SELECT 1 FROM messages WHERE conversation_id = $1', [conversationId]);
     expect(messages).toEqual([]);
+  });
+});
+
+describe('GET /v1/direct-conversations (e2e)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await closeTestDatabase();
+  });
+
+  function list(token: string) {
+    return request(app.getHttpServer()).get('/v1/direct-conversations').set('Cookie', sessionCookie(token));
+  }
+
+  /** Abre a Conversa direta com uma Mensagem de quem a abriu, no Arrange. */
+  async function withMessage(person: TestPerson, other: TestPerson): Promise<string> {
+    const id = await insertDirectConversation(person.id, other.id);
+    await insertMessages(id, person.id, 1);
+    return id;
+  }
+
+  it('lista só as Conversas diretas com Mensagem, na ordem da barra lateral', async () => {
+    const ana = await createPerson(app, { name: 'Ana Lista' });
+    const zeca = await createPerson(app, { name: 'Zeca Lista' });
+    const [marta, outraMarta] = [await createPerson(app, { name: 'Marta Lista' }), await createPerson(app, { name: 'Marta Lista' })];
+    const eva = await createPerson(app, { name: 'Eva Lista' });
+    const withZeca = await withMessage(ana, zeca);
+    const withMarta = await withMessage(ana, marta);
+    const withOutraMarta = await withMessage(outraMarta, ana);
+    const withSelf = await withMessage(ana, ana);
+    await insertDirectConversation(ana.id, eva.id);
+    const channel = await insertChannel({ participants: [ana.id] });
+    await insertMessages(channel.id, ana.id, 1);
+    const martas = [
+      { id: withMarta, is_self: false, counterpart: counterpartOf(marta) },
+      { id: withOutraMarta, is_self: false, counterpart: counterpartOf(outraMarta) },
+    ].sort((a, b) => a.counterpart.username.localeCompare(b.counterpart.username));
+    const token = await login(app, ana);
+
+    const response = await list(token);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      direct_conversations: [
+        { id: withSelf, is_self: true, counterpart: counterpartOf(ana) },
+        ...martas,
+        { id: withZeca, is_self: false, counterpart: counterpartOf(zeca) },
+      ],
+    });
+  });
+
+  it('a Conversa vazia, mesmo com um Aviso no histórico, não aparece para nenhuma das duas', async () => {
+    const ana = await createPerson(app);
+    const bruno = await createPerson(app);
+    const conversationId = await insertDirectConversation(ana.id, bruno.id);
+    await insertInviteNotice(conversationId, ana.id, [bruno.id]);
+    const [anaToken, brunoToken] = [await login(app, ana), await login(app, bruno)];
+
+    const [forAna, forBruno] = await Promise.all([list(anaToken), list(brunoToken)]);
+
+    expect(forAna.body).toEqual({ direct_conversations: [] });
+    expect(forBruno.body).toEqual({ direct_conversations: [] });
+  });
+
+  it('a primeira Mensagem mostra a Conversa direta na lista das duas Pessoas', async () => {
+    const ana = await createPerson(app);
+    const bruno = await createPerson(app);
+    const conversationId = await insertDirectConversation(ana.id, bruno.id);
+    const [anaToken, brunoToken] = [await login(app, ana), await login(app, bruno)];
+    await request(app.getHttpServer())
+      .post(`/v1/conversations/${conversationId}/messages`)
+      .set('Cookie', sessionCookie(anaToken))
+      .send({ client_message_id: randomUUID(), body: 'Oi' })
+      .expect(201);
+
+    const [forAna, forBruno] = await Promise.all([list(anaToken), list(brunoToken)]);
+
+    expect(forAna.body).toEqual({
+      direct_conversations: [{ id: conversationId, is_self: false, counterpart: counterpartOf(bruno) }],
+    });
+    expect(forBruno.body).toEqual({
+      direct_conversations: [{ id: conversationId, is_self: false, counterpart: counterpartOf(ana) }],
+    });
   });
 });

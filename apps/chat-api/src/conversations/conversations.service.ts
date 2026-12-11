@@ -21,6 +21,7 @@ import {
   ConversationsRepository,
   type ConversationView,
   type ConversationWithCount,
+  type DirectConversationItem,
   type Participant,
 } from './conversations.repository.js';
 
@@ -31,6 +32,11 @@ export class ConversationsService {
   /** Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome. */
   listChannels(personId: string): Promise<Conversation[]> {
     return this.conversations.listChannelsOf(personId);
+  }
+
+  /** As Conversas diretas da barra lateral: só as com Mensagem, na ordem da lista (spec da F04). */
+  listDirectConversations(personId: string): Promise<DirectConversationItem[]> {
+    return this.conversations.listDirectConversationsOf(personId);
   }
 
   /**

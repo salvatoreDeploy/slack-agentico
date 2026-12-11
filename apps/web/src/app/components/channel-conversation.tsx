@@ -9,6 +9,7 @@ import { DayDivider } from "./day-divider";
 import { InviteNoticeItem } from "./invite-notice-item";
 import { MessageComposer } from "./message-composer";
 import { MessageItem, type MessageStatus } from "./message-item";
+import { useIsUnlistedDirectConversation } from "./open-direct-conversation-context";
 
 /**
  * A identidade de um item do histórico que não muda da confirmação em diante. Na Mensagem, o autor
@@ -63,6 +64,8 @@ export function ChannelConversation({
   const [sent, setSent] = useState<ListedMessage[]>([]);
   const isClient = useIsClient();
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  // A primeira Mensagem da Conversa direta que a barra lateral ainda não lista revalida a casca.
+  const revalidateSidebar = useIsUnlistedDirectConversation(conversationId);
 
   const setStatus = useCallback((pending: Message, next: ListedMessage) => {
     setSent((current) =>
@@ -73,7 +76,13 @@ export function ChannelConversation({
   /** Chama a Server Action com o `client_message_id` da Mensagem: a nova tentativa não duplica. */
   const deliver = useCallback(
     async (pending: Message) => {
-      const result = await sendMessage(conversationId, pending.client_message_id, pending.body, returnPath).catch(
+      const result = await sendMessage(
+        conversationId,
+        pending.client_message_id,
+        pending.body,
+        returnPath,
+        revalidateSidebar,
+      ).catch(
         () => ({ status: "failed" }) as const,
       );
       setStatus(
@@ -81,7 +90,7 @@ export function ChannelConversation({
         result.status === "sent" ? { message: result.message, status: "sent" } : { message: pending, status: "failed" },
       );
     },
-    [conversationId, returnPath, setStatus],
+    [conversationId, returnPath, revalidateSidebar, setStatus],
   );
 
   function send(body: string) {

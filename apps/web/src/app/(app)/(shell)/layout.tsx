@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
+import { OpenDirectConversationProvider } from "../../components/open-direct-conversation-context";
 import { Rail } from "../../components/rail";
 import { Sidebar } from "../../components/sidebar";
 import { Toaster } from "../../components/toaster";
-import { getMe, listChannels } from "../../services/chat-api";
+import { getMe, listChannels, listDirectConversations } from "../../services/chat-api";
 import { signInPath } from "../../utils/return-path";
 import { redirectToExpiredSession, requestedPath } from "../../utils/session-redirect";
 import { sessionToken } from "../../utils/session-token";
@@ -11,24 +12,38 @@ import { sessionToken } from "../../utils/session-token";
  * A casca das telas com Sessão. Confere a Sessão de verdade na API do chat; um 401 passa pelo
  * Route Handler que apaga o cookie, porque um Server Component não grava cookie (LLD, "Sessão no
  * cliente"). Uma falha de rede ou um 5xx sobe para a porta "Erro de sessão". Carrega também os
- * Canais da barra lateral.
+ * Canais e as Conversas diretas da barra lateral.
  */
 export default async function ShellLayout({ children }: LayoutProps<"/">) {
   const token = await sessionToken();
   if (!token) {
     redirect(signInPath(await requestedPath()));
   }
-  const [me, channels] = await Promise.all([getMe(token), listChannels(token)]);
-  if (me.status === "unauthenticated" || channels.status === "unauthenticated") {
+  const [me, channels, directConversations] = await Promise.all([
+    getMe(token),
+    listChannels(token),
+    listDirectConversations(token),
+  ]);
+  if (
+    me.status === "unauthenticated" ||
+    channels.status === "unauthenticated" ||
+    directConversations.status === "unauthenticated"
+  ) {
     return redirectToExpiredSession();
   }
 
   return (
-    <div className="flex h-full flex-1">
-      <Rail person={me.person} />
-      <Sidebar channels={channels.channels} viewerId={me.person.id} />
-      <main className="flex flex-1 flex-col bg-surface">{children}</main>
-      <Toaster />
-    </div>
+    <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
+      <div className="flex h-full flex-1">
+        <Rail person={me.person} />
+        <Sidebar
+          channels={channels.channels}
+          directConversations={directConversations.directConversations}
+          viewerId={me.person.id}
+        />
+        <main className="flex flex-1 flex-col bg-surface">{children}</main>
+        <Toaster />
+      </div>
+    </OpenDirectConversationProvider>
   );
 }

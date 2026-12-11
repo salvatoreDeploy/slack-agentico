@@ -8,6 +8,8 @@ import {
   ChannelResponse,
   ConversationResponse,
   CreateChannelDto,
+  DirectConversationListItemResponse,
+  DirectConversationListResponse,
   OpenDirectConversationDto,
   ParticipantListResponse,
   ParticipantResponse,
@@ -45,6 +47,18 @@ export class ConversationsController {
       body.type ?? 'public_channel',
     );
     return ChannelResponse.of(channel);
+  }
+
+  /**
+   * As Conversas diretas da barra lateral: só as com Mensagem, a consigo mesma primeiro, depois pelo
+   * nome da outra Pessoa, e as encerradas por último (spec da F04, "Rotas da API do chat").
+   */
+  @Get('direct-conversations')
+  @ApiOkResponse({ type: DirectConversationListResponse })
+  @ApiProblemResponse(401, ['unauthenticated'])
+  async listDirectConversations(@Req() request: AuthenticatedRequest): Promise<DirectConversationListResponse> {
+    const items = await this.conversations.listDirectConversations(request.person.id);
+    return { direct_conversations: items.map((item) => DirectConversationListItemResponse.of(item)) };
   }
 
   /**

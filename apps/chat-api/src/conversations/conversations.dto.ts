@@ -3,7 +3,7 @@ import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Person } from '../people/person.entity.js';
 import { PersonResponse } from '../sessions/sessions.dto.js';
 import { CHANNEL_TYPES, type ChannelType, Conversation, CONVERSATION_TYPES, type ConversationType } from './conversation.entity.js';
-import type { ConversationView, Participant } from './conversations.repository.js';
+import type { ConversationView, DirectConversationItem, Participant } from './conversations.repository.js';
 
 /**
  * O Canal na lista da barra lateral. Todo `@ApiProperty` declara o tipo, porque o `tsx` do
@@ -121,6 +121,36 @@ export class ConversationResponse {
       counterpart: counterpart ? ConversationCounterpartResponse.of(counterpart) : null,
     };
   }
+}
+
+/** Uma Conversa direta da barra lateral: o id e a outra Pessoa. */
+export class DirectConversationListItemResponse {
+  @ApiProperty({ type: String, format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ type: Boolean, description: 'Se é a Conversa direta da Pessoa consigo mesma' })
+  is_self: boolean;
+
+  @ApiProperty({
+    type: ConversationCounterpartResponse,
+    nullable: true,
+    description: 'A outra Pessoa, ou a própria na Conversa consigo mesma; nula na Conversa encerrada',
+  })
+  counterpart: ConversationCounterpartResponse | null;
+
+  static of({ id, isSelf, counterpart }: DirectConversationItem): DirectConversationListItemResponse {
+    return {
+      id,
+      is_self: isSelf,
+      counterpart: counterpart ? ConversationCounterpartResponse.of(counterpart) : null,
+    };
+  }
+}
+
+/** Saída de `GET /v1/direct-conversations`. */
+export class DirectConversationListResponse {
+  @ApiProperty({ type: [DirectConversationListItemResponse] })
+  direct_conversations: DirectConversationListItemResponse[];
 }
 
 /** Entrada de `POST /v1/direct-conversations`. */

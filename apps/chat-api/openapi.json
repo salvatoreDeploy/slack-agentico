@@ -585,6 +585,83 @@
       }
     },
     "/v1/direct-conversations": {
+      "get": {
+        "operationId": "ConversationsController_listDirectConversations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectConversationListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "example": "about:blank"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "example": 401
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "Conversas"
+        ]
+      },
       "post": {
         "operationId": "ConversationsController_openDirectConversation",
         "parameters": [],
@@ -2685,20 +2762,7 @@
           "name"
         ]
       },
-      "OpenDirectConversationDto": {
-        "type": "object",
-        "properties": {
-          "person_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Pessoa com quem conversar; a própria abre a Conversa consigo mesma"
-          }
-        },
-        "required": [
-          "person_id"
-        ]
-      },
-      "ConversationCreatorResponse": {
+      "ConversationCounterpartResponse": {
         "type": "object",
         "properties": {
           "id": {
@@ -2719,7 +2783,62 @@
           "username"
         ]
       },
-      "ConversationCounterpartResponse": {
+      "DirectConversationListItemResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_self": {
+            "type": "boolean",
+            "description": "Se é a Conversa direta da Pessoa consigo mesma"
+          },
+          "counterpart": {
+            "nullable": true,
+            "description": "A outra Pessoa, ou a própria na Conversa consigo mesma; nula na Conversa encerrada",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConversationCounterpartResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "is_self",
+          "counterpart"
+        ]
+      },
+      "DirectConversationListResponse": {
+        "type": "object",
+        "properties": {
+          "direct_conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectConversationListItemResponse"
+            }
+          }
+        },
+        "required": [
+          "direct_conversations"
+        ]
+      },
+      "OpenDirectConversationDto": {
+        "type": "object",
+        "properties": {
+          "person_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Pessoa com quem conversar; a própria abre a Conversa consigo mesma"
+          }
+        },
+        "required": [
+          "person_id"
+        ]
+      },
+      "ConversationCreatorResponse": {
         "type": "object",
         "properties": {
           "id": {

@@ -652,3 +652,14 @@ export async function routeNewConversationActions(
     await (handle ? handle(route) : route.continue());
   });
 }
+
+/** A seção Conversas diretas da barra lateral. */
+export function directConversationsSection(page: Page): Locator {
+  return page.getByRole("region", { name: "Conversas diretas" });
+}
+
+/** A linha de uma Conversa direta na barra lateral, pelo nome da outra Pessoa, com "(você)" na própria. */
+export function directConversationLink(page: Page, person: TestPerson, { isSelf = false } = {}): Locator {
+  const name = isSelf ? `${person.name} (você)` : person.name;
+  return directConversationsSection(page).getByRole("link", { name, exact: true });
+}

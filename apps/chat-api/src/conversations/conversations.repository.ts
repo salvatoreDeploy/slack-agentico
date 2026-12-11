@@ -22,6 +22,13 @@ export interface ConversationView extends ConversationWithCount {
   counterpart: Participant | null;
 }
 
+/** Uma Conversa direta da barra lateral: o id e a outra Pessoa, como a leitura da Conversa as mostra. */
+export interface DirectConversationItem {
+  id: string;
+  isSelf: boolean;
+  counterpart: Participant | null;
+}
+
 /**
  * Chave do lock consultivo que serializa a gravação das participações nos Canais públicos: a
  * criação de conta e a criação de Canal o tomam, para nenhuma Pessoa ficar fora de um Canal criado
@@ -209,6 +216,50 @@ export class ConversationsRepository {
       otherId,
     ]);
     return rows[0] ?? null;
+  }
+
+  /**
+   * As Conversas diretas da Pessoa com ao menos uma Mensagem, a lista da barra lateral (spec da F04,
+   * "Rotas da API do chat"). A outra Pessoa sai do `direct_key`, com `LEFT JOIN`: a encerrada vem
+   * sem ela. A ordem: a Conversa consigo mesma, depois as outras pelo nome e o @usuário da outra
+   * Pessoa, e as encerradas por último. O Aviso no histórico não conta como Mensagem.
+   */
+  async listDirectConversationsOf(personId: string): Promise<DirectConversationItem[]> {
+    const rows: {
+      id: string;
+      is_self: boolean;
+      other_id: string | null;
+      other_name: string | null;
+      other_username: string | null;
+    }[] = await this.txHost.tx.query(
+      `SELECT conversation.id,
+              split_part(conversation.direct_key, ':', 1) = split_part(conversation.direct_key, ':', 2) AS is_self,
+              other.id AS other_id, other.name AS other_name, other.username AS other_username
+       FROM conversations conversation
+       JOIN participations participation
+         ON participation.conversation_id = conversation.id AND participation.person_id = $1
+       LEFT JOIN people other ON other.id = (
+         CASE WHEN split_part(conversation.direct_key, ':', 1) = $1::text
+              THEN split_part(conversation.direct_key, ':', 2)
+              ELSE split_part(conversation.direct_key, ':', 1)
+         END
+       )::uuid
+       WHERE conversation.type = 'direct_conversation'
+         AND EXISTS (
+           SELECT 1 FROM messages message
+           WHERE message.conversation_id = conversation.id AND message.kind = 'text'
+         )
+       ORDER BY is_self DESC, other.name IS NULL, other.name, other.username`,
+      [personId],
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      isSelf: row.is_self,
+      counterpart:
+        row.other_id && row.other_name !== null && row.other_username !== null
+          ? { id: row.other_id, name: row.other_name, username: row.other_username }
+          : null,
+    }));
   }
 
   /** Toma o lock das participações nos Canais públicos até o fim da transação atual. */
