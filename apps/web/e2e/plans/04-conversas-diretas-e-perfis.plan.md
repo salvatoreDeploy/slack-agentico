@@ -26,6 +26,9 @@ dela.
   o botão do nome e o do avatar do autor de uma Mensagem.
 - `expectProfile`: confere o perfil pronto no painel, com o nome, o @usuário e Cargo, Telefone,
   Status e Presença em "—".
+- `removePerson`, a Pessoa descartável: apaga a `extraPerson` no meio do cenário como a exclusão
+  fora do produto, deixando as Conversas diretas dela encerradas para quem ficou. A limpeza da outra
+  Pessoa as apaga ao fim.
 
 ## 1. Abrir uma Conversa direta pela busca (F04-T02)
 
@@ -282,3 +285,20 @@ Steps:
 2. Rodar o `@axe-core/playwright` na página.
 
 Expected: nenhuma violação.
+
+## 4. Conversa direta encerrada (F04-T05)
+
+### 4.1 conversa-encerrada
+
+**File:** `e2e/04-conversas-diretas-e-perfis/conversa-encerrada.spec.ts`
+
+Steps:
+1. Abrir no banco a Conversa direta da `person` com a `otherPerson` e a da `person` com a
+   `extraPerson`, com uma Mensagem da `person` em cada e uma da `extraPerson` na segunda.
+2. Apagar a `extraPerson` no banco com `removePerson`.
+3. Abrir `/conversas/<id>` da Conversa com a `extraPerson`.
+
+Expected: o cabeçalho com "alguém", sem @usuário e sem botão; o título "alguém"; na seção Conversas
+diretas, a linha da `otherPerson` e, por último e destacada, a linha "alguém"; no histórico, só a
+Mensagem da `person`; no lugar do campo de Mensagem, "Esta Pessoa não está mais no Workspace. A
+conversa fica só para leitura.", sem campo de texto.

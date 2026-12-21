@@ -25,6 +25,7 @@ const ERROR_STATUS: Record<ErrorCode, number> = {
   client_message_id_conflict: 409,
   channel_name_taken: 409,
   conversation_not_private: 422,
+  conversation_closed: 422,
   request_rejected: 400,
   internal_error: 500,
 };

@@ -91,7 +91,8 @@ export class MessagesService {
 
   /**
    * Grava a Mensagem da Pessoa na Conversa de que ela participa, com as pontas cortadas. Recusa o
-   * corpo vazio depois do corte e o acima do `tamanho da Mensagem` em grafemas. O autor é a Pessoa
+   * corpo vazio depois do corte e o acima do `tamanho da Mensagem` em grafemas, e a Conversa direta
+   * encerrada, também na repetição (spec da F04). O autor é a Pessoa
    * da Sessão, que vem de quem chama, para a resposta não reler a Mensagem. A repetição do
    * `client_message_id` pelo mesmo autor devolve a Mensagem já gravada, sem gravar outra (LLD,
    * "Concorrência e idempotência"); em outra Conversa, é recusada.
@@ -109,7 +110,7 @@ export class MessagesService {
         { field: 'body', message: `A Mensagem tem de 1 a ${MESSAGE_MAX_LENGTH} caracteres.` },
       ]);
     }
-    await this.conversations.assertParticipant(conversationId, author.id);
+    await this.conversations.assertCanSend(conversationId, author.id);
     const message = new Message() as TextMessage;
     message.id = uuidv7();
     message.conversationId = conversationId;

@@ -41,3 +41,15 @@ export class PersonNotFoundError extends DomainError {
     super('A pessoa não existe.');
   }
 }
+
+/**
+ * A Conversa direta está encerrada: a outra Pessoa foi apagada. Ela fica só para leitura (spec da
+ * F04, "Mensagem na Conversa encerrada").
+ */
+export class ConversationClosedError extends DomainError {
+  readonly code = 'conversation_closed';
+
+  constructor() {
+    super('A conversa está encerrada: a outra pessoa não está mais no Workspace.');
+  }
+}

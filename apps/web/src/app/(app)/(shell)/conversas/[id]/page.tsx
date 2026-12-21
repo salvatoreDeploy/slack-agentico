@@ -9,11 +9,17 @@ import { getConversation, getMe, listMessages } from "../../../../services/chat-
 import { channelPath, directConversationPath } from "../../../../utils/conversation-path";
 import { redirectToExpiredSession } from "../../../../utils/session-redirect";
 import { sessionToken } from "../../../../utils/session-token";
+import { UNKNOWN_PERSON_NAME } from "../../../../utils/unknown-person";
+
+/** O aviso no lugar do campo de Mensagem na Conversa direta encerrada (PRD da F04, H2). */
+const CLOSED_NOTICE = "Esta Pessoa não está mais no Workspace. A conversa fica só para leitura.";
 
 export async function generateMetadata({ params }: PageProps<"/conversas/[id]">): Promise<Metadata> {
   const result = await getConversation((await sessionToken()) ?? "", (await params).id);
-  const counterpart = result.status === "ok" ? result.conversation.counterpart : null;
-  return { title: counterpart ? counterpart.name : "Conversa não encontrada" };
+  if (result.status !== "ok") {
+    return { title: "Conversa não encontrada" };
+  }
+  return { title: result.conversation.counterpart?.name ?? UNKNOWN_PERSON_NAME };
 }
 
 /** O primeiro nome da outra Pessoa, ou "você" na Conversa consigo mesma, como no frame. */
@@ -23,8 +29,10 @@ function addresseeOf(name: string, isSelf: boolean): string {
 
 /**
  * A Conversa direta: o cabeçalho com a outra Pessoa, o histórico com o começo da Conversa direta e
- * o composer (spec da F04, "BFF e telas"). O id de um Canal leva ao endereço do Canal, e uma
- * Conversa que a API não mostra vira o estado "Conversa não encontrada", como no Canal.
+ * o composer (spec da F04, "BFF e telas"). Na encerrada, sem a outra Pessoa, "alguém", só as
+ * Mensagens de quem ficou, sem o começo da Conversa, e o aviso no lugar do composer. O id de um
+ * Canal leva ao endereço do Canal, e uma Conversa que a API não mostra vira o estado "Conversa não
+ * encontrada", como no Canal.
  */
 export default async function DirectConversationPage({ params }: PageProps<"/conversas/[id]">) {
   const { id } = await params;
@@ -40,11 +48,7 @@ export default async function DirectConversationPage({ params }: PageProps<"/con
   if (conversation.type !== "direct_conversation") {
     redirect(channelPath(conversation.id));
   }
-  // A outra Pessoa só falta na Conversa encerrada, cuja tela é da tarefa 05 da F04.
   const { counterpart, is_self: isSelf } = conversation;
-  if (!counterpart) {
-    return <ConversationNotFound />;
-  }
   return (
     <>
       <RegisterOpenDirectConversation conversation={{ id: conversation.id, is_self: isSelf, counterpart }} />
@@ -52,12 +56,13 @@ export default async function DirectConversationPage({ params }: PageProps<"/con
       <ChannelConversation
         key={conversation.id}
         conversationId={conversation.id}
-        listLabel={`Mensagens com ${counterpart.name}`}
-        placeholder={`Mensagem para ${addresseeOf(counterpart.name, isSelf)}`}
+        listLabel={`Mensagens com ${counterpart?.name ?? UNKNOWN_PERSON_NAME}`}
+        placeholder={counterpart ? `Mensagem para ${addresseeOf(counterpart.name, isSelf)}` : ""}
         returnPath={directConversationPath(conversation.id)}
         author={me.person}
         initialMessages={page.messages}
-        intro={page.hasMore ? null : <DirectConversationIntro counterpart={counterpart} isSelf={isSelf} />}
+        intro={page.hasMore || !counterpart ? null : <DirectConversationIntro counterpart={counterpart} isSelf={isSelf} />}
+        closedNotice={counterpart ? undefined : CLOSED_NOTICE}
       />
     </>
   );

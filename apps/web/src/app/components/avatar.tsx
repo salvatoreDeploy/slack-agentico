@@ -32,6 +32,28 @@ export function Avatar({ id, name, className }: AvatarProps) {
   );
 }
 
+interface UnknownAvatarProps {
+  className?: string;
+}
+
+/**
+ * O avatar da Pessoa que não está mais no Workspace: "?" em cinza, sem cor de Pessoa (frame
+ * "Conversa / Estrutura / Conversa direta encerrada").
+ */
+export function UnknownAvatar({ className }: UnknownAvatarProps) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-item bg-fg-muted text-small font-black text-fg-inverse",
+        className,
+      )}
+    >
+      ?
+    </span>
+  );
+}
+
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words;

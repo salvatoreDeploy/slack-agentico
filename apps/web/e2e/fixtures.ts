@@ -37,7 +37,8 @@ interface Fixtures {
   otherPerson: TestPerson;
   /**
    * Uma terceira Pessoa, apagada ao fim do teste, que o teste também pode apagar no meio do cenário
-   * com `removePerson`, como a Pessoa apagada de um Aviso no histórico.
+   * com `removePerson`, como a Pessoa apagada de um Aviso no histórico ou a outra Pessoa da Conversa
+   * direta encerrada.
    */
   extraPerson: TestPerson;
   /**
@@ -232,9 +233,15 @@ const PUBLIC_CHANNEL_PARTICIPATIONS_LOCK = 2_024_0201;
  * participações e as Mensagens dela saem junto (ON DELETE CASCADE). O `DELETE` toma o lock das
  * participações, como quem as grava (spec da F02, "Conversas e participação"): sem ele, um Canal
  * criado pela tela em outro teste podia gravar a participação desta Pessoa enquanto ela é apagada,
- * e a chave estrangeira falhava. As Conversas diretas dela saem junto.
+ * e a chave estrangeira falhava. As Conversas diretas dela saem junto, salvo com
+ * `keepDirectConversations`, que apaga a Pessoa como a exclusão fora do produto, deixando a Conversa
+ * direta encerrada para quem ficou (spec da F04, "Outra Pessoa e encerramento").
  */
-async function deletePerson(database: pg.Pool, person: TestPerson): Promise<void> {
+async function deletePerson(
+  database: pg.Pool,
+  person: TestPerson,
+  { keepDirectConversations = false } = {},
+): Promise<void> {
   await database.query("DELETE FROM login_attempts WHERE email = $1", [person.email]);
   const client = await database.connect();
   try {
@@ -242,7 +249,9 @@ async function deletePerson(database: pg.Pool, person: TestPerson): Promise<void
     await client.query("SELECT pg_advisory_xact_lock($1)", [PUBLIC_CHANNEL_PARTICIPATIONS_LOCK]);
     // A Pessoa apagada só remove as participações: a Conversa direta, aberta pela fixture ou pela
     // tela, ficaria no banco. O `direct_key` tem o id dela.
-    await client.query("DELETE FROM conversations WHERE direct_key LIKE '%' || $1 || '%'", [person.id]);
+    if (!keepDirectConversations) {
+      await client.query("DELETE FROM conversations WHERE direct_key LIKE '%' || $1 || '%'", [person.id]);
+    }
     await client.query("DELETE FROM people WHERE id = $1", [person.id]);
     await client.query("COMMIT");
   } catch (error) {
@@ -287,9 +296,13 @@ export async function insertInviteNotice(
   );
 }
 
-/** Apaga a Pessoa no meio do cenário; a fixture que a criou não falha ao apagá-la de novo. */
+/**
+ * Apaga a Pessoa no meio do cenário, como a exclusão fora do produto: as Mensagens e as
+ * participações dela saem, e as Conversas diretas ficam, encerradas para quem ficou. A limpeza da
+ * outra Pessoa as apaga ao fim. A fixture que a criou não falha ao apagá-la de novo.
+ */
 export function removePerson(database: pg.Pool, person: TestPerson): Promise<void> {
-  return deletePerson(database, person);
+  return deletePerson(database, person, { keepDirectConversations: true });
 }
 
 /** Abre um Canal pelo endereço e espera ele ficar pronto. */

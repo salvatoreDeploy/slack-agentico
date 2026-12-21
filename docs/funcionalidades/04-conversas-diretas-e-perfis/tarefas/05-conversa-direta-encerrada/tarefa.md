@@ -1,6 +1,6 @@
 # 05: Conversa direta encerrada
 
-**Status:** a fazer
+**Status:** concluída
 
 **O que construir:** quando a outra Pessoa de uma Conversa direta é apagada (o que só acontece fora
 do produto), a Conversa continua para quem ficou, só para leitura: com as Mensagens de quem ficou,
@@ -18,20 +18,20 @@ telas" (Barra lateral e Conversa direta).
 
 **Bloqueada por:** 03 (Conversas diretas na barra lateral)
 
-- [ ] **CA1** · Com a outra Pessoa apagada no banco, `GET /v1/conversations/:id` responde com
+- [x] **CA1** · Com a outra Pessoa apagada no banco, `GET /v1/conversations/:id` responde com
   `counterpart: null`, o histórico traz só as Mensagens de quem ficou, e a Conversa consigo mesma
   nunca se encerra. Provado por e2e.
-- [ ] **CA2** · `GET /v1/direct-conversations` traz a Conversa encerrada por último, com
+- [x] **CA2** · `GET /v1/direct-conversations` traz a Conversa encerrada por último, com
   `counterpart: null`. Provado por e2e.
-- [ ] **CA3** · Enviar Mensagem na Conversa encerrada responde 422 `conversation_closed`, e nada é
+- [x] **CA3** · Enviar Mensagem na Conversa encerrada responde 422 `conversation_closed`, e nada é
   gravado. O código entra no tipo de códigos e no mapa de status do filter. Provado por e2e, com o
   snapshot do contrato atualizado.
-- [ ] **CA4** · A Conversa encerrada mostra "alguém" no cabeçalho e na linha da barra lateral, sem
+- [x] **CA4** · A Conversa encerrada mostra "alguém" no cabeçalho e na linha da barra lateral, sem
   perfil, e o aviso "Esta Pessoa não está mais no Workspace. A conversa fica só para leitura." no
   lugar do campo de Mensagem.
-- [ ] **CA5** · A suíte do Playwright cobre a Conversa encerrada, com a outra Pessoa apagada por uma
-  fixture de Pessoa descartável, que entra no `e2e/fixtures.ts`.
-- [ ] **CA6** · O LLD é atualizado pela skill `lld`: o `conversation_closed` entra em "Erros", e a
-  regra do encerramento entra junto das Conversas em "Dados".
-- [ ] **CA7** · Registro na pasta desta tarefa: a validação visual da Conversa encerrada, nos dois
+- [x] **CA5** · A suíte do Playwright cobre a Conversa encerrada, com a outra Pessoa apagada pela
+  `extraPerson` e o `removePerson` do `e2e/fixtures.ts`.
+- [x] **CA6** · O LLD é atualizado pela skill `lld`: a regra do encerramento entra junto das
+  Conversas em "Dados", e o 422 `conversation_closed` na linha da rota de envio em "Interfaces".
+- [x] **CA7** · Registro na pasta desta tarefa: a validação visual da Conversa encerrada, nos dois
   temas.
