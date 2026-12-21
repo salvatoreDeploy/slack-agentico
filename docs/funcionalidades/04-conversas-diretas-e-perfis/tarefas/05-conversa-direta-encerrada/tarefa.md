@@ -1,6 +1,6 @@
 # 05: Conversa direta encerrada
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** quando a outra Pessoa de uma Conversa direta é apagada (o que só acontece fora
 do produto), a Conversa continua para quem ficou, só para leitura: com as Mensagens de quem ficou,
@@ -29,9 +29,9 @@ telas" (Barra lateral e Conversa direta).
 - [ ] **CA4** · A Conversa encerrada mostra "alguém" no cabeçalho e na linha da barra lateral, sem
   perfil, e o aviso "Esta Pessoa não está mais no Workspace. A conversa fica só para leitura." no
   lugar do campo de Mensagem.
-- [ ] **CA5** · A suíte do Playwright cobre a Conversa encerrada, com a outra Pessoa apagada por uma
-  fixture de Pessoa descartável, que entra no `e2e/fixtures.ts`.
-- [ ] **CA6** · O LLD é atualizado pela skill `lld`: o `conversation_closed` entra em "Erros", e a
-  regra do encerramento entra junto das Conversas em "Dados".
+- [ ] **CA5** · A suíte do Playwright cobre a Conversa encerrada, com a outra Pessoa apagada pela
+  `extraPerson` e o `removePerson` do `e2e/fixtures.ts`.
+- [ ] **CA6** · O LLD é atualizado pela skill `lld`: a regra do encerramento entra junto das
+  Conversas em "Dados", e o 422 `conversation_closed` na linha da rota de envio em "Interfaces".
 - [ ] **CA7** · Registro na pasta desta tarefa: a validação visual da Conversa encerrada, nos dois
   temas.

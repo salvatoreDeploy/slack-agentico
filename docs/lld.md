@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-11 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-21 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -92,7 +92,7 @@ Os módulos das outras funcionalidades entram com elas.
 | `sessions` | Login, limite de tentativas, validação, renovação e revogação da Sessão ("Sessão e login"); o guard global que exige Sessão, com o decorator `@Public()` nas rotas abertas | existe |
 | `accounts` | O comando de contas, fora do HTTP | existe, com as operações `create`, `reset-password`, `revoke-sessions` e `purge-expired-sessions` |
 | `conversations` | Conversas, Canais e participação: lista os Canais da Pessoa, lê uma Conversa conferindo a participação e grava as participações | existe |
-| `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe; grava e lê também o Aviso no histórico |
+| `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe; grava e lê também o Aviso no histórico. Alteração `planejada`: recusa a Mensagem na Conversa direta encerrada, perguntando ao `conversations` |
 | `invites` | O Convite a um Canal privado: confere quem convida e o Canal, e grava as participações pelo `conversations` e o Aviso no histórico pelo `messages`, na mesma transação; fica fora dos dois para não haver ciclo entre eles | existe |
 
 ### Integrações externas
@@ -310,7 +310,10 @@ convidado sem chave estrangeira, e apagar uma dessas Pessoas não apaga o Aviso
 participação das duas Pessoas, ou de uma só na Conversa consigo mesma, gravada ao abrir, sem o lock
 das participações; há uma só por par, pelo `direct_key`, que não tem chave estrangeira e continua
 de pé quando uma das Pessoas é apagada; criar uma conta não toca nas Conversas diretas (spec da
-F04, "Conversas e participação"). As leituras que valem só
+F04, "Conversas e participação"). Alteração `planejada`: a Conversa direta está encerrada quando a
+outra Pessoa do `direct_key` não existe mais; a Conversa consigo mesma nunca se encerra. A
+encerrada continua com a participação de quem ficou e com o histórico, e recusa Mensagens (spec da
+F04, "Outra Pessoa e encerramento"). As leituras que valem só
 para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) filtram pelo tipo `text`.
 
 ## 5. Interfaces
@@ -365,7 +368,7 @@ das planejadas, nas specs da F03 e da F04, até o snapshot recebê-las.
 | `GET /v1/direct-conversations` | existe | As Conversas diretas da barra lateral: só as de que a Pessoa participa com ao menos uma Mensagem (`kind = text`), cada uma com `is_self` e `counterpart`; a Conversa consigo mesma primeiro, depois as outras pelo nome da outra Pessoa, com o @usuário como desempate, e as encerradas por último (spec da F04, "Rotas da API do chat") |
 | `GET /v1/conversations/:id/participants` | existe | Os Participantes da Conversa, em ordem de nome, conferindo a participação de quem pede; o 404 segue "Segurança" |
 | `GET /v1/conversations/:id/messages` | existe | A página do histórico ("Interfaces", paginação do histórico), com as Mensagens e os Avisos no histórico na mesma ordem, pelo `kind` |
-| `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência" |
+| `POST /v1/conversations/:id/messages` | existe | Envia a Mensagem; a repetição segue "Concorrência e idempotência". Alteração `planejada`: na Conversa direta encerrada, depois da conferência de participação, responde 422 `conversation_closed` sem gravar |
 | `POST /v1/conversations/:id/participants` | existe | O Convite a um Canal privado: grava as participações que faltam e o Aviso no histórico; a repetição segue "Concorrência e idempotência" |
 
 ## 6. Estados e regras
@@ -472,8 +475,8 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir (lateral) | Sessão | Conversas, com não lidas e menções; a seção Canais entra na F02, e as não lidas e menções na F06 | Abrir conversa | a detalhar |
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |
 | Painel na casca | Sessão | O perfil da Pessoa (`GET /v1/people/:id`), por uma Server Action chamada pelo painel | Aberto pelo nome ou pelo avatar do autor de uma Mensagem, à direita da Conversa; com o painel aberto, troca a Pessoa. Fecha com Esc, com "Fechar perfil" e quando o endereço muda, e o foco volta a quem o abriu. "Enviar mensagem" abre a Conversa direta pela Server Action de "Nova conversa". Editar o próprio perfil e a Presença fica com a F09 | existe |
-| `/conversas/<id>` | Sessão | A Conversa direta (`GET /v1/conversations/:id`) | O cabeçalho com a outra Pessoa, o começo da Conversa direta (ou da Conversa consigo mesma) e as Mensagens, como no Canal. Com o id de um Canal, redireciona para `/canais/<id>`, e a página do Canal faz o contrário | existe |
-| Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. A primeira Mensagem revalida o layout, e a linha passa a vir da API | existe |
+| `/conversas/<id>` | Sessão | A Conversa direta (`GET /v1/conversations/:id`) | O cabeçalho com a outra Pessoa, o começo da Conversa direta (ou da Conversa consigo mesma) e as Mensagens, como no Canal. Com o id de um Canal, redireciona para `/canais/<id>`, e a página do Canal faz o contrário. Alteração `planejada`: a Conversa encerrada mostra "alguém" no cabeçalho, sem perfil, só as Mensagens de quem ficou e o aviso do PRD no lugar do campo de Mensagem | existe |
+| Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. A primeira Mensagem revalida o layout, e a linha passa a vir da API. Alteração `planejada`: a Conversa encerrada aparece por último, como "alguém", sem perfil | existe |
 | Diálogo na casca | Sessão | A busca de Pessoas no Workspace todo (`GET /v1/people`, sem a Conversa), pela Server Action, com a espera e o descarte do Convite | "Nova conversa", aberto pelo botão da seção Conversas diretas da barra lateral: escolher uma Pessoa abre a Conversa direta por uma Server Action (`POST /v1/direct-conversations`), que leva a `/conversas/<id>`, e o foco vai ao campo de Mensagem | existe |
 | Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe |
 | Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação abre sozinho logo depois de criar o Canal privado: a ação de criar leva a `/canais/<id>?convidar=1`, e a página abre o diálogo com "Pular" no lugar de "Cancelar" e tira o parâmetro do endereço quando ele fecha | existe |
