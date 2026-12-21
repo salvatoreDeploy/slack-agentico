@@ -101,6 +101,31 @@ export class ConversationsRepository {
     return rows.length > 0;
   }
 
+  /**
+   * Se a Conversa de que a Pessoa participa está encerrada; `null` sem participação. Encerrada é a
+   * Conversa direta cuja outra Pessoa do `direct_key` não existe mais. Na Conversa consigo mesma, a
+   * outra Pessoa é quem pede, que existe (spec da F04, "Outra Pessoa e encerramento").
+   */
+  async findSendState(conversationId: string, personId: string): Promise<{ closed: boolean } | null> {
+    const rows: { closed: boolean }[] = await this.txHost.tx.query(
+      `SELECT conversation.direct_key IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM people other
+                WHERE other.id = (
+                  CASE WHEN split_part(conversation.direct_key, ':', 1) = $2::text
+                       THEN split_part(conversation.direct_key, ':', 2)
+                       ELSE split_part(conversation.direct_key, ':', 1)
+                  END
+                )::uuid
+              ) AS closed
+       FROM conversations conversation
+       JOIN participations participation
+         ON participation.conversation_id = conversation.id AND participation.person_id = $2
+       WHERE conversation.id = $1`,
+      [conversationId, personId],
+    );
+    return rows[0] ?? null;
+  }
+
   /** O tipo da Conversa, se a Pessoa participa dela; senão, `null`. */
   async findParticipatedType(id: string, personId: string): Promise<ConversationType | null> {
     const rows: { type: ConversationType }[] = await this.txHost.tx.query(

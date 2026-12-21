@@ -17,5 +17,6 @@ export type ErrorCode =
   | 'client_message_id_conflict'
   | 'channel_name_taken'
   | 'conversation_not_private'
+  | 'conversation_closed'
   | 'request_rejected'
   | 'internal_error';

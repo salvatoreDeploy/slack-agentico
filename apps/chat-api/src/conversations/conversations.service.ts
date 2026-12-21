@@ -13,6 +13,7 @@ import {
 import { type ChannelType, Conversation, directKeyOf } from './conversation.entity.js';
 import {
   ChannelNameTakenError,
+  ConversationClosedError,
   ConversationNotFoundError,
   ConversationNotPrivateError,
   PersonNotFoundError,
@@ -175,6 +176,20 @@ export class ConversationsService {
   async assertParticipant(id: string, personId: string): Promise<void> {
     if (!isUUID(id) || !(await this.conversations.isParticipant(id, personId))) {
       throw new ConversationNotFoundError();
+    }
+  }
+
+  /**
+   * Confere que a Pessoa pode enviar Mensagem na Conversa: ela participa (senão, o mesmo erro da
+   * Conversa inexistente, antes de revelar o encerramento) e a Conversa não está encerrada.
+   */
+  async assertCanSend(id: string, personId: string): Promise<void> {
+    const state = isUUID(id) ? await this.conversations.findSendState(id, personId) : null;
+    if (!state) {
+      throw new ConversationNotFoundError();
+    }
+    if (state.closed) {
+      throw new ConversationClosedError();
     }
   }
 

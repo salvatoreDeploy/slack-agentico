@@ -59,6 +59,7 @@ export class MessagesController {
   @ApiProblemResponse(404, ['not_found'])
   @ApiProblemResponse(409, ['client_message_id_conflict'])
   @ApiProblemResponse(413, ['payload_too_large'])
+  @ApiProblemResponse(422, ['conversation_closed'])
   async sendMessage(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,

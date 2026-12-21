@@ -43,6 +43,11 @@ interface ChannelConversationProps {
   initialMessages: HistoryItem[];
   /** O começo da Conversa, mostrado acima da primeira Mensagem quando não há páginas anteriores. */
   intro: ReactNode;
+  /**
+   * O aviso da Conversa só para leitura, no lugar do campo de Mensagem, como na Conversa direta
+   * encerrada (PRD da F04, H2).
+   */
+  closedNotice?: string;
 }
 
 /**
@@ -60,6 +65,7 @@ export function ChannelConversation({
   author,
   initialMessages,
   intro,
+  closedNotice,
 }: ChannelConversationProps) {
   const [sent, setSent] = useState<ListedMessage[]>([]);
   const isClient = useIsClient();
@@ -157,7 +163,11 @@ export function ChannelConversation({
           </ol>
         </div>
       </div>
-      <MessageComposer placeholder={placeholder} onSend={send} inputRef={composerRef} />
+      {closedNotice ? (
+        <p className="border-t border-border px-5 pt-4 pb-6 text-center text-small text-fg-muted">{closedNotice}</p>
+      ) : (
+        <MessageComposer placeholder={placeholder} onSend={send} inputRef={composerRef} />
+      )}
     </>
   );
 }

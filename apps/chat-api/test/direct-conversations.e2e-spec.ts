@@ -4,7 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { createPerson, login, sessionCookie, type TestPerson } from './support/auth-routes.js';
 import { insertChannel, insertDirectConversation } from './support/conversation-rows.js';
-import { insertInviteNotice, insertMessages } from './support/message-rows.js';
+import { deletePerson, insertInviteNotice, insertMessages } from './support/message-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { closeTestDatabase, queryTestDatabase } from './support/test-database.js';
 
@@ -311,5 +311,122 @@ describe('GET /v1/direct-conversations (e2e)', () => {
     expect(forBruno.body).toEqual({
       direct_conversations: [{ id: conversationId, is_self: false, counterpart: counterpartOf(ana) }],
     });
+  });
+});
+
+describe('Conversa direta encerrada (e2e)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await closeTestDatabase();
+  });
+
+  /** A Conversa direta da Ana com o Bruno, com uma Mensagem de cada, e o Bruno apagado. */
+  async function closedConversation(ana: TestPerson): Promise<{ conversationId: string; anaMessage: string }> {
+    const bruno = await createPerson(app, { name: 'Bruno Encerrado' });
+    const conversationId = await insertDirectConversation(ana.id, bruno.id);
+    const [anaMessage] = await insertMessages(conversationId, ana.id, 1);
+    await insertMessages(conversationId, bruno.id, 1);
+    await deletePerson(bruno.id);
+    return { conversationId, anaMessage };
+  }
+
+  function send(token: string, conversationId: string) {
+    return request(app.getHttpServer())
+      .post(`/v1/conversations/${conversationId}/messages`)
+      .set('Cookie', sessionCookie(token))
+      .send({ client_message_id: randomUUID(), body: 'Ainda está aí?' });
+  }
+
+  it('com a outra Pessoa apagada, a Conversa vem sem counterpart e o histórico só com as Mensagens de quem ficou', async () => {
+    const ana = await createPerson(app);
+    const { conversationId, anaMessage } = await closedConversation(ana);
+    const token = await login(app, ana);
+
+    const [conversation, history] = await Promise.all([
+      request(app.getHttpServer()).get(`/v1/conversations/${conversationId}`).set('Cookie', sessionCookie(token)),
+      request(app.getHttpServer()).get(`/v1/conversations/${conversationId}/messages`).set('Cookie', sessionCookie(token)),
+    ]);
+
+    expect(conversation.status).toBe(200);
+    expect(conversation.body).toMatchObject({
+      id: conversationId,
+      type: 'direct_conversation',
+      is_self: false,
+      counterpart: null,
+      participant_count: 1,
+    });
+    expect(history.status).toBe(200);
+    expect((history.body as { messages: { id: string; author: { id: string } }[] }).messages).toEqual([
+      expect.objectContaining({ id: anaMessage, author: expect.objectContaining({ id: ana.id }) }),
+    ]);
+  });
+
+  it('a Conversa consigo mesma não se encerra', async () => {
+    const ana = await createPerson(app);
+    const conversationId = await insertDirectConversation(ana.id, ana.id);
+    const token = await login(app, ana);
+
+    const response = await send(token, conversationId);
+
+    expect(response.status).toBe(201);
+  });
+
+  it('a encerrada vem por último na lista, sem counterpart', async () => {
+    const ana = await createPerson(app, { name: 'Ana Encerrada' });
+    const zeca = await createPerson(app, { name: 'Zeca Encerrada' });
+    const withSelf = await insertDirectConversation(ana.id, ana.id);
+    await insertMessages(withSelf, ana.id, 1);
+    const withZeca = await insertDirectConversation(ana.id, zeca.id);
+    await insertMessages(withZeca, ana.id, 1);
+    const { conversationId: closed } = await closedConversation(ana);
+    const token = await login(app, ana);
+
+    const response = await request(app.getHttpServer()).get('/v1/direct-conversations').set('Cookie', sessionCookie(token));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      direct_conversations: [
+        { id: withSelf, is_self: true, counterpart: counterpartOf(ana) },
+        { id: withZeca, is_self: false, counterpart: counterpartOf(zeca) },
+        { id: closed, is_self: false, counterpart: null },
+      ],
+    });
+  });
+
+  it('enviar na encerrada responde 422 e não grava', async () => {
+    const ana = await createPerson(app);
+    const { conversationId, anaMessage } = await closedConversation(ana);
+    const token = await login(app, ana);
+
+    const response = await send(token, conversationId);
+
+    expect(response.status).toBe(422);
+    expect(response.body).toEqual({
+      type: 'about:blank',
+      title: 'Unprocessable Entity',
+      status: 422,
+      code: 'conversation_closed',
+      detail: 'A conversa está encerrada: a outra pessoa não está mais no Workspace.',
+    });
+    const messages = await queryTestDatabase<{ id: string }>('SELECT id FROM messages WHERE conversation_id = $1', [
+      conversationId,
+    ]);
+    expect(messages).toEqual([{ id: anaMessage }]);
+  });
+
+  it('uma terceira Pessoa recebe 404 na encerrada', async () => {
+    const { conversationId } = await closedConversation(await createPerson(app));
+    const token = await login(app, await createPerson(app));
+
+    const response = await send(token, conversationId);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ code: 'not_found' });
   });
 });
