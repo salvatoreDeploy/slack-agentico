@@ -74,10 +74,20 @@ _Evitar_: DM (fora do rótulo da tela Atividade), 1:1, mensagem privada
 O que uma Pessoa ou um Bot escreve numa Conversa; só quem escreveu pode editar ou apagar.
 _Evitar_: post, comentário
 
+**Histórico**:
+As Mensagens e os Avisos no histórico de uma Conversa, na ordem em que o servidor os recebeu, a
+mesma para todas as Pessoas.
+_Evitar_: timeline, feed, mural
+
 **Aviso no histórico**:
-Uma linha no histórico da Conversa que registra um fato dela, como um Convite, e que ninguém
+Uma linha no Histórico da Conversa que registra um fato dela, como um Convite, e que ninguém
 escreveu, edita ou apaga; não é Mensagem.
 _Evitar_: mensagem de sistema, evento, log
+
+**Aviso de digitando**:
+O aviso de que uma ou mais Pessoas estão escrevendo uma Mensagem numa Conversa, visto pelos outros
+Participantes que estão com ela aberta.
+_Evitar_: typing, indicador de digitação
 
 **Menção**:
 A citação de uma Pessoa ou de um Bot pelo @usuário dentro de uma Mensagem, que a avisa.
