@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-21 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-22 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -73,6 +73,7 @@ docs/             HLD, LLD, ADRs, brief
 | Validação das variáveis de ambiente | `zod` nos projetos TypeScript (no `validate` do `@nestjs/config`, na API do chat); no `agents`, a definir | Um schema só por projeto, que também dá os tipos da configuração |
 | Parser da conferência de somente leitura | A definir | — |
 | Log estruturado | `nestjs-pino` na API do chat; na web e no `agents`, a definir | Log em JSON com contexto por requisição |
+| Cliente Redis da API do chat | `redis` (node-redis) | O cliente oficial do Redis |
 
 ## 2. Componentes e dependências
 
@@ -94,6 +95,8 @@ Os módulos das outras funcionalidades entram com elas.
 | `conversations` | Conversas, Canais e participação: lista os Canais da Pessoa, lê uma Conversa conferindo a participação e grava as participações | existe |
 | `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe; grava e lê também o Aviso no histórico, e recusa a Mensagem na Conversa direta encerrada, perguntando ao `conversations` |
 | `invites` | O Convite a um Canal privado: confere quem convida e o Canal, e grava as participações pelo `conversations` e o Aviso no histórico pelo `messages`, na mesma transação; fica fora dos dois para não haver ciclo entre eles | existe |
+| `events` | Publica os eventos do tempo real: gera o identificador, grava nos eventos de reconexão e emite pelo WebSocket; emite os eventos efêmeros, encerra a conexão de uma Sessão e lê os eventos de reconexão. Não depende de módulo de domínio; `messages`, `invites`, `conversations` e `sessions` dependem dele, e não do `realtime`, para não haver ciclo com o `sessions` (spec da F05, "Módulos da API do chat") | planejada |
+| `realtime` | O gateway do WebSocket: handshake, salas por Pessoa e por Sessão, a resposta `sync` da reconexão, o Aviso de digitando e a "Conferência das Sessões conectadas"; depende de `sessions`, `conversations` e `events` | planejada |
 
 ### Integrações externas
 
@@ -117,8 +120,8 @@ Situação de todas: `planejada`.
 
 | Operação | Recebe | Devolve | Garante |
 | --- | --- | --- | --- |
-| Guardar evento | Pessoa e evento | Identificador crescente por pessoa | A ordem dos identificadores é a ordem dos eventos daquela pessoa |
-| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | "Perdido" quando o identificador já saiu da `retenção dos eventos de reconexão`; o cliente então recarrega pelo histórico |
+| Guardar evento | Pessoas e evento, com o identificador gerado na API: `<ms>-<seq>`, nunca menor que o último gerado, o mesmo para todos os destinatários | Nada | A ordem dos identificadores é a ordem dos eventos; o que passou da `retenção dos eventos de reconexão` é cortado |
+| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | "Perdido" quando não há identificador, quando ele já saiu da `retenção dos eventos de reconexão`, quando houve falha de gravação no Redis depois dele ou quando o Redis não responde; o cliente então recarrega pelo histórico |
 
 **Contadores (Redis)** — usados pelo Serviço de agentes (HLD 6.3).
 
@@ -143,7 +146,7 @@ novas tentativas e idempotência").
 - **CSRF:** as mutações do navegador são Server Actions, e o Next recusa a que chega com `Origin`
   diferente do host. Com o `SameSite=Lax`, isso dispensa token CSRF. O REST da API do chat não fica
   exposto ao navegador (HLD, seção 5). A conferência de origem do WebSocket fica na API do chat
-  (HLD 6.1).
+  (HLD 6.1), no handshake, contra a `WEB_ORIGIN` (planejada).
 - **Identificador de sessão:** token de 32 bytes aleatórios em base64url, entregue só na resposta
   do login. O Banco do chat guarda apenas o SHA-256 dele, para quem lê o banco não conseguir se
   passar por ninguém.
@@ -198,8 +201,9 @@ novas tentativas e idempotência").
 
 O que precisa ser atômico é do HLD (seção 7, "Regras que pesam no desenho"): a mensagem com as
 menções, as notificações e os contadores; a tarefa delegada com a notificação dela. O evento só sai depois
-do commit. Onde a transação começa, como passa de um módulo a outro e como o evento é publicado
-depois do commit (publicação direta ou tabela de saída) estão a definir.
+do commit, publicado direto pelo service depois que o método transacional retorna, sem tabela de
+saída ([ADR 0027](adr/0027-evento-publicado-depois-do-commit.md)). Onde a transação começa e como
+passa de um módulo a outro estão a definir.
 
 ### Erros
 
@@ -334,12 +338,16 @@ para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) fi
   criação), até o "Tamanho da página do histórico", e o campo `has_more`. A paginação das outras
   listas está a definir.
 - Erros: "Conceitos transversais de implementação", seção "Erros".
-- Eventos do WebSocket: tipos em `packages/chat-events/`, consumidos por `chat-api` e `web`.
+- Eventos do WebSocket: tipos em `packages/chat-events/`, consumidos por `chat-api` e `web`. Os
+  planejados estão na spec da F05, "Eventos", até o pacote recebê-los.
+- WebSocket: o handshake leva o cookie de sessão e passa pela conferência de origem ("Segurança");
+  o cliente informa no `auth` o `last_event_id`, o último evento durável que aplicou, e o servidor
+  responde `sync`, com os eventos seguintes ou "perdido" (spec da F05, "Reconexão"; planejada).
 
 **Índice das rotas**
 
-O índice por domínio (BFF; API do chat, para o BFF e para os bots; Serviço de agentes) e a lista
-de eventos do WebSocket estão a definir. O que já está decidido:
+O índice por domínio (BFF; API do chat, para o BFF e para os bots; Serviço de agentes) está a
+definir. O que já está decidido:
 
 | Método e caminho | Situação | Comportamento |
 | --- | --- | --- |
@@ -427,6 +435,8 @@ terminaria cedo.
 3. Se o `last_used_at` tem `intervalo de renovação da sessão` ou mais, a API grava `last_used_at` =
    agora e `expires_at` = agora + `duração da sessão`. Assim, a renovação grava no máximo uma vez
    por intervalo, e o vencimento erra em no máximo um intervalo.
+4. O handshake do WebSocket passa pela mesma validação, com a renovação. Receber eventos, emitir o
+   Aviso de digitando e a "Conferência das Sessões conectadas" não renovam a Sessão (planejada).
 
 **Sair, trocar a senha e revogar**
 
@@ -439,6 +449,10 @@ terminaria cedo.
   continua.
 - **No comando de contas**, `reset-password` troca a senha e apaga todas as Sessões da Pessoa, e
   `revoke-sessions` apaga todas. A Sessão revogada é recusada na próxima requisição.
+- **Conexões de tempo real** (planejada): sair e trocar a senha encerram na hora as conexões das
+  Sessões apagadas, com o evento `session.ended`. A revogação pelo comando de contas, o vencimento
+  e a Pessoa apagada as encerram na próxima "Conferência das Sessões conectadas", porque acontecem
+  fora de uma requisição à API.
 
 **@usuário**
 
@@ -456,6 +470,7 @@ terminaria cedo.
 | Tarefa | Disparo | O que faz | Na falha | Situação |
 | --- | --- | --- | --- | --- |
 | Relatório em PDF (Worker) | Pedido na fila (HLD 6.5) | HLD 6.5 | Nova tentativa até `tentativas do Worker`; esgotadas, grava "não consegui" (HLD 6.5) | a detalhar |
+| Conferência das Sessões conectadas | A cada `intervalo da conferência das Sessões conectadas`, na API do chat | Junta os ids das Sessões com conexão aberta, confere numa leitura só quais ainda valem, sem renovar, e encerra as conexões das outras com `session.ended` | A conexão continua até a próxima conferência | planejada |
 | Apagar Sessões vencidas | O Operador, à mão, pelo `purge-expired-sessions` do comando de contas; não há agendamento | Apaga as Sessões com `expires_at` no passado e diz quantas eram. Rodar de novo não muda nada | O comando sai com erro e pode ser rodado de novo | existe |
 
 As Sessões vencidas também são apagadas quando uma requisição as encontra ("Sessão e login"). A
@@ -476,7 +491,7 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |
 | Painel na casca | Sessão | O perfil da Pessoa (`GET /v1/people/:id`), por uma Server Action chamada pelo painel | Aberto pelo nome ou pelo avatar do autor de uma Mensagem, à direita da Conversa; com o painel aberto, troca a Pessoa. Fecha com Esc, com "Fechar perfil" e quando o endereço muda, e o foco volta a quem o abriu. "Enviar mensagem" abre a Conversa direta pela Server Action de "Nova conversa". Editar o próprio perfil e a Presença fica com a F09 | existe |
 | `/conversas/<id>` | Sessão | A Conversa direta (`GET /v1/conversations/:id`) | O cabeçalho com a outra Pessoa, o começo da Conversa direta (ou da Conversa consigo mesma) e as Mensagens, como no Canal. Com o id de um Canal, redireciona para `/canais/<id>`, e a página do Canal faz o contrário. A Conversa encerrada mostra "alguém" no cabeçalho, sem perfil, só as Mensagens de quem ficou e o aviso do PRD no lugar do campo de Mensagem | existe |
-| Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. A primeira Mensagem revalida o layout, e a linha passa a vir da API. A Conversa encerrada aparece por último, como "alguém", sem perfil | existe |
+| Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. A primeira Mensagem revalida o layout, e a linha passa a vir da API. Alteração `planejada` (spec da F05, "BFF e telas"): o evento `conversation.added` acrescenta a linha, sem revalidar o layout. A Conversa encerrada aparece por último, como "alguém", sem perfil | existe |
 | Diálogo na casca | Sessão | A busca de Pessoas no Workspace todo (`GET /v1/people`, sem a Conversa), pela Server Action, com a espera e o descarte do Convite | "Nova conversa", aberto pelo botão da seção Conversas diretas da barra lateral: escolher uma Pessoa abre a Conversa direta por uma Server Action (`POST /v1/direct-conversations`), que leva a `/conversas/<id>`, e o foco vai ao campo de Mensagem | existe |
 | Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe |
 | Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação abre sozinho logo depois de criar o Canal privado: a ação de criar leva a `/canais/<id>?convidar=1`, e a página abre o diálogo com "Pular" no lugar de "Cancelar" e tira o parâmetro do endereço quando ele fecha | existe |
@@ -487,7 +502,9 @@ aparecer no endereço.
 
 **Leituras e tempo real.** A página carrega pelos Server Components. No cliente, o SWR guarda as
 leituras que o tempo real altera (mensagens, não lidas, notificações), e cada evento do WebSocket
-atualiza esse cache direto, sem nova requisição.
+atualiza esse cache direto, sem nova requisição. Na primeira conexão de uma aba e na resposta
+"perdido" da reconexão, o cliente revalida a Conversa aberta e a barra lateral, preservando o
+texto do campo de Mensagem (planejada).
 
 **Sessão no cliente.**
 
@@ -504,7 +521,9 @@ atualiza esse cache direto, sem nova requisição.
   apaga o cookie e manda para "Entrar". Antes de apagar, ele confere a Sessão de novo: se ela ainda
   vale, ou se a API do chat não responde, só volta ao `voltar`, para um link de outro site não
   tirar ninguém do chat.
-- Um 401 no WebSocket fecha a conexão e manda para "Entrar".
+- Um 401 no WebSocket fecha a conexão e manda para "Entrar". Alteração `planejada` (spec da F05,
+  "Fim da Sessão"): a conexão recusada com `unauthenticated` e o evento `session.ended` levam a
+  `/api/sessao/expirada?voltar=<página atual>`.
 - Sair apaga o cookie mesmo quando a API do chat falha por rede ou com um 5xx. A Sessão fica no
   banco até vencer ou ser revogada.
 - As páginas com Sessão são dinâmicas, porque leem o cookie, e não ficam em cache. Voltar pelo
@@ -524,6 +543,8 @@ atualiza esse cache direto, sem nova requisição.
 - **5xx ou falha de rede ao entrar:** o formulário mostra que não foi possível entrar agora.
 - **Mensagem gravada com erro do agente:** "Conceitos transversais de implementação", seção
   "Erros".
+- **Queda do WebSocket** (planejada): a faixa de conexão aparece quando a conexão fica caída pela
+  `espera da faixa de conexão` e some ao reconectar; o envio continua pela Server Action.
 
 ## 9. Valores e configuração
 
@@ -546,9 +567,13 @@ atualiza esse cache direto, sem nova requisição.
 | Tamanho do nome | De 1 a 80 caracteres, sem espaços nas pontas | API do chat | Constante |
 | Max-Age do cookie de sessão | 400 dias, o teto dos navegadores | BFF | Constante |
 | Validade do identificador de pedido | A definir | API do chat | A definir |
-| Retenção dos eventos de reconexão | A definir | API do chat (Redis) | A definir |
+| Retenção dos eventos de reconexão | 5 min (PRD da F05, H8) | API do chat (Redis) | Constante |
+| Intervalo da conferência das Sessões conectadas | 30 s; com ele, o fim da Sessão fora de uma requisição chega à conexão em menos de 1 min (PRD da F05, H9) | API do chat | Constante |
+| Intervalo do Aviso de digitando | 3 s, no máximo um aviso por intervalo enquanto o campo muda | Web | Constante |
+| Duração do Aviso de digitando | 5 s depois do último aviso recebido (PRD da F05, H4) | Web | Constante |
+| Espera da faixa de conexão | 2 s de conexão caída (PRD da F05, H8) | Web | Constante |
 | Tempo limite da consulta ao Banco de negócio | A definir | Serviço de agentes e Worker | A definir |
-| Tamanho da página do histórico | 50 Mensagens | API do chat | Constante |
+| Tamanho da página do histórico | 50 itens do Histórico, Mensagens e Avisos no histórico juntos | API do chat | Constante |
 | Tamanho do nome do Canal | De 1 a 80 caracteres, depois da normalização | API do chat | Constante |
 | Tamanho da descrição do Canal | Até 250 caracteres | API do chat | Constante |
 | Tamanho da Mensagem | De 1 a 4.000 caracteres, depois do corte das pontas | API do chat | Constante |
@@ -570,6 +595,9 @@ outras chegam com as funcionalidades que as usam.
 | `LOG_LEVEL` | API do chat | Nível mínimo do log | Variável da PaaS |
 | `CHAT_API_URL` | Web | Endereço interno da API do chat, usado pelo BFF | Variável da PaaS |
 | `SESSION_COOKIE_DOMAIN` | Web | `Domain` do cookie de sessão; vazio deixa o cookie só de host | Variável da PaaS |
+| `REDIS_URL` | API do chat | Conexão com o Redis dos eventos de reconexão (planejada, F05) | Segredo da PaaS |
+| `WEB_ORIGIN` | API do chat | Origem aceita no handshake do WebSocket (planejada, F05) | Variável da PaaS |
+| `CHAT_API_PUBLIC_URL` | Web | Endereço público da API do chat, que o navegador usa no WebSocket (planejada, F05) | Variável da PaaS |
 
 ## 10. Ambiente de desenvolvimento
 
@@ -583,8 +611,8 @@ substitui cada serviço de produção segue o HLD, seção 9, "Implantação e a
 | `postgres` | `postgres:18` | 5432 | Banco do chat, dos agentes e de negócio |
 | `s3` | `chrislusf/seaweedfs:4.52` (`weed mini`) | 8333 (só ela) | Substituto do armazenamento compatível com S3, com o bucket `reports` |
 
-Entram depois: o Redis, quando o primeiro uso dele for implementado, e os serviços `agents` e
-`worker`, quando `apps/agents` existir.
+Entram depois: o Redis, com a F05 (planejado), e os serviços `agents` e `worker`, quando
+`apps/agents` existir.
 
 O `postgres` e o `s3` têm healthcheck; o `chat-api` só sobe com os dois saudáveis, e o `web`
 sobe depois do `chat-api`. Os dados ficam nos volumes nomeados `postgres-data` e `s3-data`;
@@ -640,6 +668,8 @@ falharia em produção.
     Ele não apaga o banco, porque o papel `chat` não tem `CREATEDB`.
   - Num volume criado antes do `chat_test`, o `globalSetup` falha com a instrução de criar o banco
     uma vez ou de recomeçar com `down -v`.
+- **Redis dos testes** (planejado): as suítes da API do chat usam o banco 1 do Redis, que o
+  `globalSetup` esvazia a cada execução.
 - **Tempo nos testes:** sem relógio falso e sem `overrideProvider`
   (`.claude/rules/nest-api-testing.md`). Os testes que dependem de prazo, como o bloqueio de login,
   a renovação e o vencimento da Sessão, envelhecem as linhas no banco no Arrange, por atalhos da
@@ -674,6 +704,7 @@ falharia em produção.
 | [0024](adr/0024-participacao-gravada-em-canal-publico.md) | Participação gravada de todas as Pessoas em cada Canal público | aceita |
 | [0025](adr/0025-conversas-numa-tabela-com-tipo.md) | Canais e Conversas diretas numa tabela só, com tipo | aceita |
 | [0026](adr/0026-aviso-no-historico-na-tabela-das-mensagens.md) | Aviso no histórico na tabela das Mensagens, com tipo | aceita |
+| [0027](adr/0027-evento-publicado-depois-do-commit.md) | Evento do tempo real publicado direto depois do commit, sem tabela de saída | aceita |
 
 As decisões que mudam o desenho estão no HLD, seção 10.
 
@@ -705,7 +736,6 @@ As decisões que mudam o desenho estão no HLD, seção 10.
 - [ ] Credenciais de bot (por processo ou por agente) e credencial de serviço.
 - [ ] Função única que monta a mensagem para cada destinatário.
 - [ ] Onde a transação começa e como passa entre módulos.
-- [ ] Publicação do evento depois do commit: direta ou por tabela de saída.
 - [ ] Quem traduz exceção em resposta.
 - [ ] Campos de correlação dos logs na web e no `agents`.
 - [ ] O que nunca vai para o log, além do que o HLD já diz.
@@ -716,16 +746,15 @@ As decisões que mudam o desenho estão no HLD, seção 10.
 - [ ] Bots na mesma tabela das pessoas, ou não.
 - [ ] Diagrama de entidades e relações; forma das tabelas.
 - [ ] Paginação das listas.
-- [ ] Índice das rotas (BFF, API do chat para o BFF e para os bots, Serviço de agentes) e lista
-      de eventos do WebSocket.
+- [ ] Índice das rotas (BFF, API do chat para o BFF e para os bots, Serviço de agentes).
 
 **Estados, regras e processos**
 
 - [ ] Subseções de "Estados e regras": pedido ao agente (estados; resposta a uma pergunta como
       pedido novo ou continuação), pergunta pendente (quando termina), mensagem (exclusão com
       menções, notificações e contadores; edição que acrescenta menção), consulta
-      a dados de negócio (comparação do lastro), limite de pedidos e teto de custo, presença e
-      "digitando".
+      a dados de negócio (comparação do lastro), limite de pedidos e teto de custo, presença. O
+      Aviso de digitando está na spec da F05, "Aviso de digitando".
 - [ ] Tarefa delegada: concluir uma já concluída, ou reabrir uma aberta.
 - [ ] Idempotência da tarefa do PDF (chave no S3, entrega única) e outras rotinas (retenção dos
       PDFs, perguntas pendentes vencidas).
