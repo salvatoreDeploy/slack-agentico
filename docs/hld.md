@@ -1,6 +1,6 @@
 # HLD — Full Cycle Chat
 
-2026-11-18 · Luiz Carlos · Status: rascunho · LLD: A definir
+2026-12-22 · Luiz Carlos · Status: rascunho · LLD: A definir
 
 ## 1. Contexto e objetivos
 
@@ -79,7 +79,7 @@ Funcionalidades que mais pesam no desenho:
 | 3 | Integridade dos dados de negócio | Um texto na conversa com instruções ao agente não muda a consulta ao banco; nenhuma escrita gerada pelo agente altera dados de negócio |
 | 4 | Desempenho do agente | Pedido comum com p95 ≤ 5 s |
 | 5 | Custo do agente | ≤ US$ 0,01 por pedido; no máximo 10 pedidos por minuto por pessoa |
-| 6 | Tempo real | Mensagem aparece para os outros em tempo a definir; quem cai e reconecta recebe o que perdeu sem recarregar a página |
+| 6 | Tempo real | Mensagem aparece para os outros em p95 ≤ 1 s, medido com 50 Pessoas conectadas num Canal e uma Mensagem por segundo até as hipóteses de dimensionamento existirem; quem cai e reconecta dentro da retenção dos eventos de reconexão (LLD, "Valores e configuração") recebe o que perdeu sem recarregar a página |
 | 7 | Auditabilidade | Toda consulta ao banco de negócio registrada (quem pediu, conversa, pergunta, consulta, desfecho), sem o resultado nem conteúdo de mensagens |
 | 8 | Acessibilidade | Tudo funciona por teclado |
 
@@ -414,7 +414,6 @@ implantação, está a definir.
 
 - [ ] Tamanho e perfil da equipe (seção 2).
 - [ ] Teto mensal de orçamento de infraestrutura (seção 2).
-- [ ] Critério do tempo real: tempo entre enviar e a mensagem aparecer para os outros (seção 3).
 - [ ] Hipóteses de dimensionamento (contas, pessoas conectadas no pico, mensagens por dia, pedidos
       aos agentes e PDFs por dia, tamanho do banco de negócio), o número de instâncias de cada
       contêiner e o que faria o desenho ser revisto (seções 3 e 9).
