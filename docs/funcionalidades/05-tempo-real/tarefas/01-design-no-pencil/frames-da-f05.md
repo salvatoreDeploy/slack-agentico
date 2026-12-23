@@ -9,13 +9,13 @@ Registro do CA5 da F05-T01. Os frames estão no `slack-ia.pen` e foram editados 
 | --- | --- | --- | --- |
 | `Casca / Banner de reconexão` | 05 Casca · Banner de reconexão | Ajustado | O texto passou a "Sem conexão. Tentando reconectar…". O `ConnectionBanner` saiu do topo da casca e foi para o topo da coluna da Conversa, acima do cabeçalho dela, sem botão. O fundo usa `$warning` e o texto e o ícone usam `$on-warning` |
 | `Conversa / Lista / Novas mensagens abaixo` | 03 Conversa · Lista | Ajustado | Só as variables. A pílula usa `$primary` com `$on-primary` e mantém "Novas mensagens" com a seta para baixo, sem número |
-| `Conversa / Lista / Novas mensagens abaixo com foco` | 03 Conversa · Lista | Novo | Copiado do anterior. A pílula tem um traço `$focus` por fora e uma sombra `$focus-ring` de 4 px |
+| `Conversa / Lista / Novas mensagens abaixo com foco` | 03 Conversa · Lista | Novo | Copiado do anterior. A pílula é um botão e leva o foco global do design system ("Estados de interação"): um contorno de 2 px em `$focus`, afastado 2 px. O contorno é o frame `Focus outline`, sem preenchimento e com traço `$focus`, porque o Pencil não desenha sombra com variable |
 | `Conversa / Lista / Digitando` | 03 Conversa · Lista | Ajustado | Só as variables. Antes, o frame misturava hex do tema escuro com o fundo claro. A linha `Typing` tem 20 px, com "Regina Fonseca está digitando…" |
 | `Conversa / Lista / Digitando duas Pessoas` | 03 Conversa · Lista | Novo | Copiado do anterior, com "Regina Fonseca e Luiz Carlos estão digitando…" |
 | `Conversa / Lista / Digitando várias Pessoas` | 03 Conversa · Lista | Novo | Copiado do anterior, com "Várias Pessoas estão digitando…" |
 | `Conversa / Lista / Carregando anteriores` | 03 Conversa · Lista | Ajustado | Só as variables. O spinner fica no topo do Histórico, sem botão |
 | `Conversa / Lista / Falha ao carregar anteriores` | 03 Conversa · Lista | Renomeado e ajustado | Antes se chamava `Conversa / Lista / Carregar mensagens anteriores`. O link de carregar deu lugar a uma linha de falha no topo: o ícone `circle-alert` e "Não foi possível carregar as mensagens anteriores." em `$danger-fg`, e o botão "Tentar de novo" em `$link` |
-| `Conversa / Lista / Começo depois da última página` | 03 Conversa · Lista | Novo | Copiado de `Carregando anteriores`, sem o spinner. O `ConversationIntro` do `Início do canal com criador` ("Este é o começo do canal #geral", "@ana criou este canal em 20 de novembro.") fica no topo, com as Mensagens abaixo dele |
+| `Conversa / Lista / Começo depois da última página` | 03 Conversa · Lista | Novo | Copiado de `Carregando anteriores`, sem o spinner. O `ConversationIntro` do `Início do canal com criador` ("Este é o começo do canal #geral", "@ana criou este canal em 20 de novembro.") fica no topo, com as Mensagens abaixo dele. O plano previa partir do `Início do canal com criador`, que só tem o Canal vazio. Partir do frame com Histórico e trazer só o `ConversationIntro` dá o mesmo começo, com as Mensagens já no lugar |
 
 ## Microtexto novo
 
@@ -25,7 +25,7 @@ Registro do CA5 da F05-T01. Os frames estão no `slack-ia.pen` e foram editados 
 - "Não foi possível carregar as mensagens anteriores." e "Tentar de novo", no padrão da falha no
   envio da F02
 
-O texto "Novas mensagens" e "Regina Fonseca está digitando…" já existiam.
+"Novas mensagens" (PRD, H6) e "Regina Fonseca está digitando…" já estavam nos frames. O plano lista "Novas mensagens" no microtexto novo, mas o inventário dele já registra que a pílula tinha esse texto.
 
 ## O que ficou fora
 

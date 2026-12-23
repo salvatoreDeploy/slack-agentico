@@ -279,11 +279,13 @@ O design system já tem o `ConnectionBanner` e o `NewMessagesPill`, com sombra `
 primeira tarefa ajusta no `slack-ia.pen` os frames que existem e desenha os que faltam, seguindo o
 `docs/design-system.md`, "Fluxo com a ferramenta de design" (decidido no plano da F05-T01):
 - a faixa de conexão: `Casca / Banner de reconexão`;
-- a pílula: `Conversa / Lista / Novas mensagens abaixo` e `Novas mensagens abaixo com foco`;
-- o Aviso de digitando: `Conversa / Lista / Digitando`, `Digitando duas Pessoas` e `Digitando
-  várias Pessoas`;
-- o topo do Histórico: `Conversa / Lista / Carregando anteriores` e `Falha ao carregar
-  anteriores`, que substitui o `Carregar mensagens anteriores`, porque a carga é automática;
+- a pílula: `Conversa / Lista / Novas mensagens abaixo` e
+  `Conversa / Lista / Novas mensagens abaixo com foco`;
+- o Aviso de digitando: `Conversa / Lista / Digitando`,
+  `Conversa / Lista / Digitando duas Pessoas` e `Conversa / Lista / Digitando várias Pessoas`;
+- o topo do Histórico: `Conversa / Lista / Carregando anteriores` e
+  `Conversa / Lista / Falha ao carregar anteriores`, que substitui o
+  `Conversa / Lista / Carregar mensagens anteriores`, porque a carga é automática;
 - o começo da Conversa: `Conversa / Lista / Começo depois da última página`.
 
 ## Decisões de teste
