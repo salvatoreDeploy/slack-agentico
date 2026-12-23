@@ -276,13 +276,15 @@ estão, com os critérios de aceite de lá. Esta spec acrescenta as que o PRD n�
 ### Design no Pencil
 
 O design system já tem o `ConnectionBanner` e o `NewMessagesPill`, com sombra `elevation-2`. A
-primeira tarefa confere no `slack-ia.pen`, e desenha o que faltar, seguindo o
-`docs/design-system.md`, "Fluxo com a ferramenta de design":
-- a faixa de conexão sobre a Conversa;
-- a pílula "Novas mensagens";
-- o Aviso de digitando para uma, duas, e três ou mais Pessoas;
-- o topo do Histórico carregando e com falha;
-- o começo da Conversa depois da última página.
+primeira tarefa ajusta no `slack-ia.pen` os frames que existem e desenha os que faltam, seguindo o
+`docs/design-system.md`, "Fluxo com a ferramenta de design" (decidido no plano da F05-T01):
+- a faixa de conexão: `Casca / Banner de reconexão`;
+- a pílula: `Conversa / Lista / Novas mensagens abaixo` e `Novas mensagens abaixo com foco`;
+- o Aviso de digitando: `Conversa / Lista / Digitando`, `Digitando duas Pessoas` e `Digitando
+  várias Pessoas`;
+- o topo do Histórico: `Conversa / Lista / Carregando anteriores` e `Falha ao carregar
+  anteriores`, que substitui o `Carregar mensagens anteriores`, porque a carga é automática;
+- o começo da Conversa: `Conversa / Lista / Começo depois da última página`.
 
 ## Decisões de teste
 

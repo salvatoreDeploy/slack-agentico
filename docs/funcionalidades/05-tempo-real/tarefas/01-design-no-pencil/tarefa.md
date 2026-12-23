@@ -1,6 +1,6 @@
 # 01: Design da F05 no Pencil
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** os frames da F05 no `slack-ia.pen`, para as tarefas de tela terem o desenho e
 o microtexto de cada estado antes do código. O design system já lista o `ConnectionBanner` e o
@@ -24,3 +24,7 @@ Fonte: spec da F05, "Design no Pencil" e "BFF e telas"; PRD da F05, H4, H5, H6, 
 - [ ] **CA5** · Um registro na pasta desta tarefa lista os frames pelo nome, diz quais foram
   ajustados e quais foram desenhados, e o que ficou fora, como a Presença (F09) e as Não lidas
   (F06).
+- [ ] **CA6** · Os frames da F05 ligam cor, espaçamento, raio e tipografia às variables semânticas
+  e de layout, sem hex solto, ficam corretos com o tema escuro aplicado e estão no grupo deles da
+  seção do fluxo, com a contagem do cabeçalho atualizada (`docs/design-system.md`, "Variables" e
+  "Organização do arquivo").
