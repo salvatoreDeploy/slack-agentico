@@ -17,9 +17,9 @@ O Pencil tem as fundações, as seções de componentes e as telas; o código te
 
 | Item | Pencil (`slack-ia.pen`) | Código |
 | --- | --- | --- |
-| Tokens | Frames "Foundations" (cores primitivas e semânticas, tipografia, espaçamento, raios, elevação, layout, camadas, movimento e foco) | `globals.css` com o conjunto completo, nos temas claro e escuro |
-| Componentes | Seções "Primitivos", "Entities" e "Features e widgets", sem nós marcados como componente reutilizável | Nenhum ainda; os da F01 (Button, Input, Field, Spinner, Avatar, EmptyState, DropdownMenu, Rail, Sidebar e UserMenu) entram com as telas dela |
-| Telas | Frames de 1440 × 900, uma seção por fluxo (Login, Home, Conversa, Atividade, Casca, Diálogos da casca, Painel de perfil, Portas e toasts, Rotas especiais, Erros corretos) | Uma página inicial provisória; as telas da F01 entram com as tarefas de tela dela |
+| Tokens | Variables primitivas, semânticas (temas claro e escuro) e de layout, mais os frames "Foundations" (cores primitivas e semânticas, tipografia, espaçamento, raios, elevação, layout, camadas, movimento e foco); nomes em "Fluxo com a ferramenta de design", "Variables" | `globals.css` com o conjunto completo, nos temas claro e escuro |
+| Componentes | Seções "Ícones", "Primitivos", "Entities" e "Features e widgets", sem nós marcados como componente reutilizável | Nenhum ainda; os da F01 (Button, Input, Field, Spinner, Avatar, EmptyState, DropdownMenu, Rail, Sidebar e UserMenu) entram com as telas dela |
+| Telas | Frames de 1440 × 900, uma seção por fluxo (Login, Home, Conversa, Atividade, Casca, Diálogos da casca, Painel de perfil, Portas e toasts, Rotas especiais, Erros corretos, Status e Presença), mais a seção "Rascunhos"; organização em "Fluxo com a ferramenta de design", "Organização do arquivo" | Uma página inicial provisória; as telas da F01 entram com as tarefas de tela dela |
 | Bibliotecas | Desenho pensado para `lucide-react`, Radix, CVA e Sonner | Só a Lato; as outras entram com o primeiro componente que as usa |
 
 No Pencil, o comportamento de cada componente se lê pelos frames das seções de componentes e pelos estados das telas. As descrições dos componentes no arquivo do Figma, a ferramenta anterior, citam arquivos de uma implementação de referência (`shared/ui/button.tsx`, `entities/message/ui/message-item.tsx` e outros, no estilo Feature-Sliced Design), que não existem neste repositório. A pasta de cada componente segue a seção "Organização no código" abaixo.
@@ -599,6 +599,39 @@ Os breakpoints são os padrões do Tailwind, e o Figma registra o que acontece e
 ### Com o Pencil (ferramenta atual)
 
 O arquivo `slack-ia.pen` fica aberto no aplicativo do Pencil, e o MCP `pencil` só responde enquanto ele roda. O arquivo é criptografado: leia e edite só pelas ferramentas do MCP, nunca pelo sistema de arquivos. O plano gratuito limita os dias de uso do MCP por período; uma chamada recusada por esse limite bloqueia a tarefa de tela, que para e avisa.
+
+**Variables**
+
+As variables do arquivo espelham os tokens deste documento, nas mesmas três camadas do Figma. O Pencil não tem coleções; a camada se lê pelo nome:
+
+| Camada | Nome no Pencil | Exemplo | Tema |
+| --- | --- | --- | --- |
+| Primitivos | `<família>/<tom>`, como na paleta de "Cores semânticas" e no frame "Foundations / Cores primitivas" | `$neutral/900`, `$alpha/white-a08` | Valor único |
+| Semânticos | O nome da variável CSS, sem o `--` | `$surface`, `$fg-muted`, `$sidebar-hover` | Eixo `mode`, com `light` e `dark`; cada valor aponta para um primitivo, inclusive os anéis (abaixo) |
+| Layout | `space/<passo>` (com `-` no lugar do ponto: `space/2-5`), `radius/<nome>`, `size/<nome>`, `font/sans`, `font/mono`, `text/<estilo>` e `leading/<estilo>` | `$space/4`, `$radius/card`, `$text/body` | Valor único |
+
+Além das variáveis CSS, os semânticos incluem `focus-ring` e `danger-ring`, os anéis de "Regras de cor". Eles apontam para os primitivos de opacidade `alpha/blue-400-a30` e `alpha/red-500-a25`, que valem o `ring-focus/30` e o `ring-danger/25` do código. `leading/*` é a altura de linha como multiplicador do tamanho, que é a unidade do Pencil (34/28 vira `1.2143`). Elevação, camadas e movimento não viram variables: o Pencil não desenha sombra com variable, e z-index e duração não existem nele. Por isso a sombra fica em hex, e um contorno que precisa seguir o tema, como o foco global de um botão, é um frame sem preenchimento com traço `$focus`.
+
+Os frames de tela e de componente ligam cor, espaçamento, raio e tipografia às variables semânticas e de layout, nunca às primitivas nem a hex. Para ver uma tela no escuro, aplique `theme: { mode: "dark" }` ao frame. Os frames desenhados antes das variables ainda têm hex solto, que vira a variable equivalente quando a tela for tocada.
+
+**Organização do arquivo**
+
+O canvas tem três zonas empilhadas, alinhadas à esquerda, nesta ordem, que é também a ordem das camadas na raiz:
+
+| Zona | Seções |
+| --- | --- |
+| Capa e fundações | Capa; os frames "Foundations / Cores primitivas", "Cores semânticas", "Tipografia", "Espaçamento", "Raios", "Elevação", "Layout, camadas e movimento", "Foco" e "Ícones" (o guia de uso dos ícones) |
+| Componentes | Ícones (os componentes de ícone), Primitivos, Entities, Features e widgets (conteúdo na tabela de "Componentes", acima) |
+| Telas | 01 Login, 02 Home, 03 Conversa, 04 Atividade, 05 Casca, 06 Diálogos da casca, 07 Painel de perfil, 08 Portas e toasts, 09 Rotas especiais, 10 Erros corretos (difere do código), 11 Status (F09), 12 Presença (F09) |
+
+Depois das telas fica a seção "Rascunhos (fora das seções)", com frames soltos que ainda não têm lugar. Nada ali é referência de implementação.
+
+Regras de cada seção:
+
+- **Cabeçalho:** toda seção de componentes e de telas abre com o frame "Cabeçalho da seção": sobretítulo (`COMPONENTES · NN` ou `TELAS · NN`), título com o nome da seção e uma descrição com o conteúdo ou a contagem de telas. Seção nova entra com o número seguinte, e a contagem é atualizada quando uma tela entra ou sai.
+- **Fundo:** as seções de telas usam fundo `neutral/200` (`#e4e4e4`), para as telas claras se destacarem. As de componentes usam fundo `surface` do tema escuro (`#1a1d21`), porque os títulos e os ícones dos componentes foram desenhados para fundo escuro. As duas têm raio de 12 px.
+- **Grade das telas:** frames de 1440 × 900 a 80 px da borda, com passo de 1520 px na horizontal e 1020 px na vertical. Cada `<Grupo>` do nome do frame começa numa linha própria, sob um rótulo "Grupo: <nome>" com a contagem de telas, e quebra de linha ao fim das colunas da seção. A variante `(escuro)` fica logo depois da clara. Seções com um grupo só não têm rótulo.
+- **Tela nova:** entra no grupo dela, na seção do fluxo. Se o grupo não existir, crie o rótulo e a linha, e ajuste a altura da seção e a posição das seções de baixo, que ficam a 400 px umas das outras.
 
 **Do design para o código**
 
