@@ -27,7 +27,7 @@ criado.
 | 02 | [Canais públicos](funcionalidades/02-canais-publicos/) | criar um canal público e conversar nele com todo o workspace | 01 | concluída |
 | 03 | [Canais privados](funcionalidades/03-canais-privados/) | criar um canal privado, convidar pessoas e conversar só com quem foi convidado | 02 | concluída |
 | 04 | [Conversas diretas e perfis](funcionalidades/04-conversas-diretas-e-perfis/) | buscar alguém por nome ou @usuário, ver o perfil e abrir uma Conversa direta | 02 | concluída |
-| 05 | [Tempo real](funcionalidades/05-tempo-real/) | ver as mensagens chegarem na hora, o aviso de "digitando", o histórico paginado e recuperar o que perdeu numa queda de conexão | 02 | spec pronta |
+| 05 | [Tempo real](funcionalidades/05-tempo-real/) | ver as mensagens chegarem na hora, o aviso de "digitando", o histórico paginado e recuperar o que perdeu numa queda de conexão | 02 | em andamento |
 | 06 | Não lidas e menções | mencionar pessoas e ver a contagem de não lidas e de menções em cada conversa | 05 | planejada |
 | 07 | Gestão de mensagens | responder citando, copiar, editar e apagar as próprias mensagens, com a mudança aparecendo para todos na hora | 05 | planejada |
 | 08 | Notificações e Atividade | receber alerta na tela e no navegador por Menção, Mensagem em Conversa direta e Tarefa delegada, clicar para ir à mensagem e ver tudo na tela Atividade | 04, 06 | planejada |

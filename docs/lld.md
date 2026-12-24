@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-22 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-24 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -500,11 +500,24 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 O endereço de uma Conversa leva o id dela, e não o nome, para o nome de um Canal privado não
 aparecer no endereço.
 
-**Leituras e tempo real.** A página carrega pelos Server Components. No cliente, o SWR guarda as
-leituras que o tempo real altera (mensagens, não lidas, notificações), e cada evento do WebSocket
-atualiza esse cache direto, sem nova requisição. Na primeira conexão de uma aba e na resposta
-"perdido" da reconexão, o cliente revalida a Conversa aberta e a barra lateral, preservando o
-texto do campo de Mensagem (planejada).
+**Leituras e tempo real.**
+
+- A página carrega pelos Server Components, e o que eles leem é o dado inicial do cache do SWR da
+  casca. O cache vive enquanto a casca está montada: quem entra depois de Sair, na mesma aba, não
+  vê o que a Pessoa anterior leu.
+- As chaves são a lista de Canais, a lista de Conversas diretas e as páginas do Histórico de cada
+  Conversa, pela paginação infinita e pelo `before`. As leituras do cliente são Server Actions, com
+  o 401 como em "Sessão no cliente".
+- Sem revalidação automática: abrir a página, voltar à aba e a volta da rede não leem de novo.
+- Cada leitura nova do servidor (abrir a página de novo, um `revalidatePath`) substitui no cache a
+  lista ou a página mais recente do Histórico. Nessa página ficam os itens do cache mais novos que a
+  leitura, confirmados depois dela, e as páginas anteriores ficam como estão.
+- O Histórico na tela é a junção das páginas com as Mensagens desta aba ainda não confirmadas (spec
+  da F05, "Juntar o Histórico").
+- Planejada: cada evento do WebSocket atualiza o cache direto, sem nova requisição, e as não lidas e
+  as notificações entram nele com a F06 e a F08. Na primeira conexão de uma aba e na resposta
+  "perdido" da reconexão, o cliente revalida a Conversa aberta e a barra lateral, preservando o
+  texto do campo de Mensagem.
 
 **Sessão no cliente.**
 
