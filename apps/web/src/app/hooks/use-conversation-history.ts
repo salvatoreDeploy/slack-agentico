@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import useSWRInfinite from "swr/infinite";
 import { listHistoryPage } from "../actions/list-history-page";
-import type { HistoryPage } from "../utils/history-merge";
+import { withServerPage, type HistoryPage } from "../utils/history-merge";
 import { historyKeyLoader } from "../utils/swr-keys";
 import { useSeedFromServer } from "./use-seed-from-server";
 
@@ -27,7 +27,7 @@ export function useConversationHistory(conversationId: string, initialPage: Hist
   );
   const { mutate } = response;
   const seed = useCallback(
-    (page: HistoryPage) => void mutate((current) => [page, ...(current?.slice(1) ?? [])], { revalidate: false }),
+    (page: HistoryPage) => void mutate((current) => withServerPage(current, page), { revalidate: false }),
     [mutate],
   );
   useSeedFromServer(initialPage, seed);

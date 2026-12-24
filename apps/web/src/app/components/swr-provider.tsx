@@ -13,9 +13,12 @@ const SWR_OPTIONS: SWRConfiguration = {
   revalidateIfStale: false,
   revalidateOnFocus: false,
   revalidateOnReconnect: false,
+  // Um cache por casca montada, e não o global do módulo: sair leva para fora da casca, e quem entra
+  // depois, na mesma aba, não vê o que a Pessoa anterior leu.
+  provider: () => new Map(),
 };
 
-/** O cache do SWR da casca, um por aba. */
+/** O cache do SWR da casca, que vive enquanto ela está montada. */
 export function SwrProvider({ children }: { children: ReactNode }) {
   return <SWRConfig value={SWR_OPTIONS}>{children}</SWRConfig>;
 }

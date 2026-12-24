@@ -35,6 +35,26 @@ export function withConfirmed(pages: HistoryPage[] | undefined, item: HistoryIte
 }
 
 /**
+ * Põe uma leitura nova do servidor no lugar da página mais recente do cache (spec da F05, "BFF e
+ * telas"). Ficam os itens do cache mais novos que a leitura, confirmados depois que ela foi feita. As
+ * páginas anteriores só ficam se a nova ainda encosta nelas: se ela começa depois da mais recente do
+ * cache, entre as duas haveria um buraco no Histórico.
+ */
+export function withServerPage(pages: HistoryPage[] | undefined, serverPage: HistoryPage): HistoryPage[] {
+  if (!pages?.length) {
+    return [serverPage];
+  }
+  const [newest, ...older] = pages;
+  const serverNewest = serverPage.messages.at(-1)?.id;
+  const confirmedLater = newest.messages.filter(({ id }) => serverNewest === undefined || id > serverNewest);
+  const merged = { ...serverPage, messages: [...serverPage.messages, ...confirmedLater] };
+  const serverOldest = serverPage.messages[0]?.id;
+  const cachedOldest = newest.messages[0]?.id;
+  const reachesOlder = serverOldest !== undefined && cachedOldest !== undefined && serverOldest <= cachedOldest;
+  return reachesOlder ? [merged, ...older] : [merged];
+}
+
+/**
  * Junta as páginas do Histórico e as Mensagens desta aba ainda não confirmadas (spec da F05, "Juntar
  * o Histórico"). Cada item aparece uma vez, pela identidade. Os confirmados ficam em ordem de id (UUID
  * v7, a ordem de recebimento pelo servidor), e os pendentes no fim, na ordem de envio.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HistoryItem, InviteNotice, Message } from "../services/chat-api";
-import { mergeHistory } from "./history-merge";
+import { mergeHistory, withServerPage, type HistoryPage } from "./history-merge";
 
 const ANA = { id: "p-ana", name: "Ana Lima", username: "ana" };
 
@@ -64,5 +64,38 @@ describe("mergeHistory", () => {
     // O servidor gravou a Mensagem na primeira vez (0002), e a resposta se perdeu (história 15).
     const listed = mergeHistory([[message("0002", "c-retry"), message("0001"), message("0003")]], []);
     expect(ids(listed)).toEqual(["0001", "0002", "0003"]);
+  });
+});
+
+function page(items: HistoryItem[], hasMore = true): HistoryPage {
+  return { messages: items, hasMore };
+}
+
+// A leitura nova do servidor no cache (spec da F05, "BFF e telas").
+describe("withServerPage", () => {
+  it("põe a página do servidor no lugar da mais recente, com as anteriores atrás", () => {
+    const cached = [page([message("0004"), message("0005")]), page([message("0001"), message("0003")])];
+    const pages = withServerPage(cached, page([message("0004"), message("0005"), notice("0006")]));
+    expect(pages.map(({ messages }) => messages.map(({ id }) => id))).toEqual([
+      ["0004", "0005", "0006"],
+      ["0001", "0003"],
+    ]);
+  });
+
+  it("mantém a Mensagem confirmada depois da leitura do servidor", () => {
+    // A página do servidor foi lida antes de a Mensagem 0007 ser gravada.
+    const cached = [page([message("0005"), message("0007")])];
+    const pages = withServerPage(cached, page([message("0005"), notice("0006")]));
+    expect(pages[0].messages.map(({ id }) => id)).toEqual(["0005", "0006", "0007"]);
+  });
+
+  it("tira as páginas anteriores quando a nova não encosta mais nelas", () => {
+    const cached = [page([message("0004"), message("0005")]), page([message("0001"), message("0003")])];
+    const pages = withServerPage(cached, page([message("0008"), message("0009")]));
+    expect(pages.map(({ messages }) => messages.map(({ id }) => id))).toEqual([["0008", "0009"]]);
+  });
+
+  it("com o cache vazio, a página do servidor é a única", () => {
+    expect(withServerPage(undefined, page([message("0001")], false))).toEqual([page([message("0001")], false)]);
   });
 });
