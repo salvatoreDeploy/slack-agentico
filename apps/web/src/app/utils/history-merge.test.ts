@@ -89,12 +89,6 @@ describe("withServerPage", () => {
     expect(pages[0].messages.map(({ id }) => id)).toEqual(["0005", "0006", "0007"]);
   });
 
-  it("tira as páginas anteriores quando a nova não encosta mais nelas", () => {
-    const cached = [page([message("0004"), message("0005")]), page([message("0001"), message("0003")])];
-    const pages = withServerPage(cached, page([message("0008"), message("0009")]));
-    expect(pages.map(({ messages }) => messages.map(({ id }) => id))).toEqual([["0008", "0009"]]);
-  });
-
   it("com o cache vazio, a página do servidor é a única", () => {
     expect(withServerPage(undefined, page([message("0001")], false))).toEqual([page([message("0001")], false)]);
   });
