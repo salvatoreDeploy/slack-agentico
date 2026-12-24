@@ -2,10 +2,12 @@ import { redirect } from "next/navigation";
 import { OpenDirectConversationProvider } from "../../components/open-direct-conversation-context";
 import { ProfilePanel } from "../../components/profile-panel";
 import { ProfilePanelProvider } from "../../components/profile-panel-context";
+import { RealtimeProvider } from "../../components/realtime-provider";
 import { Rail } from "../../components/rail";
 import { Sidebar } from "../../components/sidebar";
 import { SwrProvider } from "../../components/swr-provider";
 import { Toaster } from "../../components/toaster";
+import { loadEnv } from "../../../config/env";
 import { getMe, listChannels, listDirectConversations } from "../../services/chat-api";
 import { signInPath } from "../../utils/return-path";
 import { redirectToExpiredSession, requestedPath } from "../../utils/session-redirect";
@@ -38,6 +40,7 @@ export default async function ShellLayout({ children }: LayoutProps<"/">) {
 
   return (
     <SwrProvider>
+      <RealtimeProvider url={loadEnv().CHAT_API_PUBLIC_URL} />
       <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
         <ProfilePanelProvider>
           <div className="flex h-full flex-1">

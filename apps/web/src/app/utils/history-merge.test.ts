@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HistoryItem, InviteNotice, Message } from "../services/chat-api";
-import { mergeHistory, withServerPage, type HistoryPage } from "./history-merge";
+import { mergeHistory, withConfirmed, withServerPage, type HistoryPage } from "./history-merge";
 
 const ANA = { id: "p-ana", name: "Ana Lima", username: "ana" };
 
@@ -91,5 +91,24 @@ describe("withServerPage", () => {
 
   it("com o cache vazio, a página do servidor é a única", () => {
     expect(withServerPage(undefined, page([message("0001")], false))).toEqual([page([message("0001")], false)]);
+  });
+});
+
+// O item confirmado chega pela resposta do envio e pelo evento do tempo real (spec da F05).
+describe("withConfirmed", () => {
+  it("põe o item novo na página mais recente", () => {
+    const pages = [page([message("0002")]), page([message("0001")], false)];
+
+    const result = withConfirmed(pages, message("0003"));
+
+    expect(result?.map(({ messages }) => messages.map(({ id }) => id))).toEqual([["0002", "0003"], ["0001"]]);
+  });
+
+  it("não repete o item que uma página já tem, pela identidade", () => {
+    const pages = [page([message("0002", "c-ja")]), page([message("0001")], false)];
+
+    const result = withConfirmed(pages, message("0002", "c-ja"));
+
+    expect(result).toBe(pages);
   });
 });

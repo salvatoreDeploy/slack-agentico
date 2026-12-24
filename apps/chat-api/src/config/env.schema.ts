@@ -4,6 +4,7 @@ const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'
 
 export const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  WEB_ORIGIN: z.url({ protocol: /^https?$/ }),
   PORT: z.coerce.number().int().positive().default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
 });

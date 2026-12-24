@@ -25,9 +25,14 @@ export function itemKey(item: HistoryItem): string {
   return item.kind === "text" ? `${item.author.id}:${item.client_message_id}` : `invite:${item.id}`;
 }
 
-/** Põe um item confirmado na página mais recente; a junção o leva ao lugar do id dele. */
+/**
+ * Põe um item confirmado na página mais recente; a junção o leva ao lugar do id dele. O item que uma
+ * página já tem, pela identidade, fica como está: a resposta do envio e o evento do tempo real
+ * trazem a mesma Mensagem.
+ */
 export function withConfirmed(pages: HistoryPage[] | undefined, item: HistoryItem): HistoryPage[] | undefined {
-  if (!pages?.length) {
+  const key = itemKey(item);
+  if (!pages?.length || pages.some((page) => page.messages.some((listed) => itemKey(listed) === key))) {
     return pages;
   }
   const [newest, ...older] = pages;

@@ -3,9 +3,11 @@ import { v7 as uuidv7 } from 'uuid';
 import { ValidationFailedError } from '../common/errors/validation-failed.error.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { countGraphemes } from '../common/text/graphemes.js';
+import { EventsService } from '../events/events.service.js';
 import { PeopleService } from '../people/people.service.js';
 import { Person } from '../people/person.entity.js';
 import { ClientMessageIdConflictError } from './messages.errors.js';
+import { historyItemResponse } from './messages.dto.js';
 import { InviteNotice, Message, type TextMessage } from './message.entity.js';
 import { MessagesRepository } from './messages.repository.js';
 
@@ -46,6 +48,7 @@ export class MessagesService {
     private readonly messages: MessagesRepository,
     private readonly conversations: ConversationsService,
     private readonly people: PeopleService,
+    private readonly events: EventsService,
   ) {}
 
   /**
@@ -81,6 +84,18 @@ export class MessagesService {
     notice.notice = { actor_person_id: actorId, invitee_person_ids: inviteeIds };
     await this.messages.insertNotice(notice);
     return inviteItem(notice, notice.notice, await this.peopleOf(noticePersonIds(notice.notice)));
+  }
+
+  /**
+   * Publica a Mensagem gravada aos Participantes da Conversa, na forma da resposta REST. A gravação
+   * não abre transação, então publica logo depois do insert (ADR 0027).
+   */
+  private async publishItemAdded(message: TextMessage): Promise<void> {
+    const personIds = await this.conversations.listParticipantIds(message.conversationId);
+    this.events.publish('history.item_added', {
+      conversation_id: message.conversationId,
+      item: historyItemResponse({ kind: 'text', message }),
+    }, personIds);
   }
 
   /** As Pessoas dos ids, numa leitura só, pelo id. */
@@ -119,6 +134,7 @@ export class MessagesService {
     message.clientMessageId = clientMessageId;
     message.body = body;
     if (await this.messages.insert(message)) {
+      await this.publishItemAdded(message);
       return { message, created: true };
     }
     const existing = await this.messages.findByAuthorAndClientId(author.id, clientMessageId);

@@ -169,6 +169,11 @@ export class ConversationsService {
     return this.conversations.listParticipants(id);
   }
 
+  /** Os ids dos Participantes da Conversa, para quem publica um evento a eles; sem conferir acesso. */
+  listParticipantIds(id: string): Promise<string[]> {
+    return this.conversations.listParticipantIds(id);
+  }
+
   /**
    * Confere que a Pessoa participa da Conversa, sem carregá-la, para quem só precisa do acesso,
    * como as Mensagens. O id malformado e a Conversa inexistente recebem o mesmo erro.

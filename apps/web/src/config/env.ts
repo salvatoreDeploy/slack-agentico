@@ -4,6 +4,8 @@ import { z } from "zod";
 const ENV_SCHEMA = z.object({
   // Endereço interno da API do chat, usado pelo BFF (LLD, "Valores e configuração").
   CHAT_API_URL: z.url(),
+  // Endereço público da API do chat, que o navegador usa no WebSocket (LLD, "Valores e configuração").
+  CHAT_API_PUBLIC_URL: z.url(),
   // Domain do cookie de sessão; vazio deixa o cookie só de host, como no ambiente local.
   SESSION_COOKIE_DOMAIN: z.string().default(""),
 });

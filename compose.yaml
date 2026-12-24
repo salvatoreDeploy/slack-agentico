@@ -15,6 +15,8 @@ services:
     environment:
       # Variáveis da web (LLD, "Valores e configuração"); só locais.
       CHAT_API_URL: http://chat-api:3000
+      # O endereço da API do chat no navegador, para o WebSocket.
+      CHAT_API_PUBLIC_URL: http://localhost:3001
       SESSION_COOKIE_DOMAIN: ""
     volumes:
       - .:/home/node/app
@@ -53,6 +55,8 @@ services:
       # Variáveis da API do chat (LLD, "Valores e configuração"); só locais.
       DATABASE_URL: postgres://chat:chat@postgres:5432/chat
       LOG_LEVEL: info
+      # A origem da web que o WebSocket aceita.
+      WEB_ORIGIN: http://localhost:3000
     volumes:
       - .:/home/node/app
     depends_on:

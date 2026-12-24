@@ -1,0 +1,60 @@
+import { Injectable } from '@nestjs/common';
+import type { DurableEvent, EphemeralEvent, EventName } from 'chat-events';
+import type { Server } from 'socket.io';
+import { EventIdGenerator } from './event-id.js';
+
+/** O nome do evento do protocolo no Socket.IO, o mesmo para todos os tipos. */
+const EVENT_NAME: EventName = 'event';
+
+/** A sala do Socket.IO com as conexões da Pessoa. */
+export function personRoom(personId: string): string {
+  return `person:${personId}`;
+}
+
+/** A sala do Socket.IO com as conexões da Sessão. */
+export function sessionRoom(sessionId: string): string {
+  return `session:${sessionId}`;
+}
+
+/**
+ * Publica os eventos do tempo real nas salas das Pessoas (LLD, "Tempo real"). O servidor do
+ * Socket.IO chega pelo `attach`, que o gateway chama na inicialização. Sem servidor, como no comando
+ * de contas, publicar não faz nada.
+ */
+@Injectable()
+export class EventsService {
+  private server: Server | null = null;
+  private readonly ids = new EventIdGenerator();
+
+  attach(server: Server): void {
+    this.server = server;
+  }
+
+  /**
+   * Gera o identificador do evento durável e o emite, numa emissão só, às conexões das Pessoas.
+   * Quem chama publica depois do commit (ADR 0027).
+   */
+  publish<TType extends DurableEvent['type']>(
+    type: TType,
+    data: Extract<DurableEvent, { type: TType }>['data'],
+    personIds: readonly string[],
+  ): void {
+    this.emit({ id: this.ids.next(), type, data } as DurableEvent, personIds);
+  }
+
+  /** Emite um evento efêmero, sem identificador, às conexões das Pessoas. */
+  emitEphemeral<TType extends EphemeralEvent['type']>(
+    type: TType,
+    data: Extract<EphemeralEvent, { type: TType }>['data'],
+    personIds: readonly string[],
+  ): void {
+    this.emit({ id: null, type, data } as EphemeralEvent, personIds);
+  }
+
+  private emit(envelope: DurableEvent | EphemeralEvent, personIds: readonly string[]): void {
+    if (!this.server || personIds.length === 0) {
+      return;
+    }
+    this.server.to(personIds.map(personRoom)).emit(EVENT_NAME, envelope);
+  }
+}
