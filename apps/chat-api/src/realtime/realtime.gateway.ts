@@ -1,4 +1,4 @@
-import { Inject } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway } from '@nestjs/websockets';
 import { ClsService } from 'nestjs-cls';
@@ -27,6 +27,8 @@ type RealtimeSocket = Socket<object, object, object, SocketData>;
  */
 @WebSocketGateway()
 export class RealtimeGateway implements OnGatewayInit<Server>, OnGatewayConnection<RealtimeSocket> {
+  private readonly logger = new Logger(RealtimeGateway.name);
+
   constructor(
     @Inject(realtimeConfig.KEY) private readonly config: ConfigType<typeof realtimeConfig>,
     private readonly sessions: SessionsService,
@@ -38,7 +40,14 @@ export class RealtimeGateway implements OnGatewayInit<Server>, OnGatewayConnecti
     server.use((socket: RealtimeSocket, next: (error?: ExtendedError) => void) => {
       this.authenticate(socket).then(
         () => next(),
-        () => next(new Error(UNAUTHENTICATED)),
+        (error: unknown) => {
+          // Recusa igual em todos os casos, mas um erro que não é de Sessão, como o banco fora do ar,
+          // fica no log.
+          if (!(error instanceof UnauthenticatedError)) {
+            this.logger.error('Handshake do WebSocket recusado por um erro inesperado.', error instanceof Error ? error.stack : undefined);
+          }
+          next(new Error(UNAUTHENTICATED));
+        },
       );
     });
     this.events.attach(server);

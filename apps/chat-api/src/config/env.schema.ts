@@ -4,7 +4,10 @@ const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'
 
 export const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  WEB_ORIGIN: z.url({ protocol: /^https?$/ }),
+  // Comparada como texto com o cabeçalho Origin do handshake, que nunca tem caminho nem barra no fim.
+  WEB_ORIGIN: z
+    .url({ protocol: /^https?$/ })
+    .refine((value) => URL.canParse(value) && new URL(value).origin === value, 'A origem não tem caminho nem barra no fim.'),
   PORT: z.coerce.number().int().positive().default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
 });

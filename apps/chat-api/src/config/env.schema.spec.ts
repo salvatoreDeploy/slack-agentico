@@ -40,4 +40,10 @@ describe('validateEnv', () => {
 
     expect(() => validateEnv(env)).toThrow(/WEB_ORIGIN/);
   });
+
+  it('falha com o nome da variável quando o WEB_ORIGIN tem caminho ou barra no fim', () => {
+    const env = { ...REQUIRED, WEB_ORIGIN: 'http://localhost:3000/' };
+
+    expect(() => validateEnv(env)).toThrow(/WEB_ORIGIN/);
+  });
 });

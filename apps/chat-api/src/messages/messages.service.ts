@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import { ValidationFailedError } from '../common/errors/validation-failed.error.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
@@ -44,6 +44,8 @@ export interface MessagePage {
 
 @Injectable()
 export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
+
   constructor(
     private readonly messages: MessagesRepository,
     private readonly conversations: ConversationsService,
@@ -88,14 +90,20 @@ export class MessagesService {
 
   /**
    * Publica a Mensagem gravada aos Participantes da Conversa, na forma da resposta REST. A gravação
-   * não abre transação, então publica logo depois do insert (ADR 0027).
+   * não abre transação, então publica logo depois do insert (ADR 0027). Uma falha aqui fica no log e
+   * não muda a resposta: a Mensagem já está gravada, e a repetição do envio não publicaria de novo.
    */
   private async publishItemAdded(message: TextMessage): Promise<void> {
-    const personIds = await this.conversations.listParticipantIds(message.conversationId);
-    this.events.publish('history.item_added', {
-      conversation_id: message.conversationId,
-      item: historyItemResponse({ kind: 'text', message }),
-    }, personIds);
+    try {
+      const personIds = await this.conversations.listParticipantIds(message.conversationId);
+      const item = historyItemResponse({ kind: 'text', message });
+      this.events.publish('history.item_added', { conversation_id: message.conversationId, item }, personIds);
+    } catch (error) {
+      this.logger.error(
+        `O history.item_added da Mensagem ${message.id} não foi publicado.`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   /** As Pessoas dos ids, numa leitura só, pelo id. */
