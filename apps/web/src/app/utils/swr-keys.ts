@@ -1,3 +1,6 @@
+import { unstable_serialize } from "swr/infinite";
+import type { HistoryPage } from "./history-merge";
+
 /**
  * As chaves do cache do SWR das leituras que o tempo real altera (spec da F05, "BFF e telas"). Ficam
  * num módulo só, para quem aplica um evento ao cache usar a mesma chave de quem lê.
@@ -14,4 +17,21 @@ export function historyPageKey(conversationId: string, before: string | null) {
   return ["history", conversationId, before] as const;
 }
 
-export type HistoryPageKey = ReturnType<typeof historyPageKey>;
+/**
+ * As chaves das páginas do Histórico, para a paginação infinita: a mais recente primeiro, e cada uma
+ * depois a anterior ao item mais antigo da última, até a que vem com `has_more: false`.
+ */
+export function historyKeyLoader(conversationId: string) {
+  return (index: number, previous: HistoryPage | null) => {
+    if (index === 0) {
+      return historyPageKey(conversationId, null);
+    }
+    const oldest = previous?.hasMore ? previous.messages[0] : undefined;
+    return oldest ? historyPageKey(conversationId, oldest.id) : null;
+  };
+}
+
+/** A chave em que o cache guarda as páginas do Histórico de uma Conversa, para o `mutate` global. */
+export function historyCacheKey(conversationId: string): string {
+  return unstable_serialize(historyKeyLoader(conversationId));
+}

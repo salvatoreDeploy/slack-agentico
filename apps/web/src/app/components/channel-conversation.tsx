@@ -1,34 +1,17 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import useSWRInfinite from "swr/infinite";
-import { listHistoryPage } from "../actions/list-history-page";
+import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { sendMessage } from "../actions/send-message";
+import { useConversationHistory } from "../hooks/use-conversation-history";
 import { useIsClient } from "../hooks/use-is-client";
-import type { HistoryItem, Message } from "../services/chat-api";
-import { itemKey, mergeHistory, type PendingMessage } from "../utils/history-merge";
+import type { Message } from "../services/chat-api";
+import { itemKey, mergeHistory, withConfirmed, type HistoryPage, type PendingMessage } from "../utils/history-merge";
 import { dayKey, dayLabel } from "../utils/message-time";
-import { historyPageKey, type HistoryPageKey } from "../utils/swr-keys";
 import { DayDivider } from "./day-divider";
 import { InviteNoticeItem } from "./invite-notice-item";
 import { MessageComposer } from "./message-composer";
 import { MessageItem } from "./message-item";
 import { useIsUnlistedDirectConversation } from "./open-direct-conversation-context";
-
-/** Uma página do Histórico no cache do SWR, em ordem crescente. */
-export interface HistoryPage {
-  messages: HistoryItem[];
-  hasMore: boolean;
-}
-
-/** Põe a Mensagem confirmada na página mais recente do cache; a junção a leva ao lugar do id dela. */
-function withConfirmed(pages: HistoryPage[] | undefined, message: Message): HistoryPage[] | undefined {
-  if (!pages || pages.length === 0) {
-    return pages;
-  }
-  const [newest, ...older] = pages;
-  return [{ ...newest, messages: [...newest.messages, message] }, ...older];
-}
 
 interface ChannelConversationProps {
   conversationId: string;
@@ -75,29 +58,7 @@ export function ChannelConversation({
   // A primeira Mensagem da Conversa direta que a barra lateral ainda não lista revalida a casca.
   const revalidateSidebar = useIsUnlistedDirectConversation(conversationId);
 
-  const { data: pages, mutate } = useSWRInfinite<HistoryPage, Error, (index: number, previous: HistoryPage | null) => HistoryPageKey | null>(
-    (index, previous) => {
-      if (index === 0) {
-        return historyPageKey(conversationId, null);
-      }
-      const oldest = previous?.hasMore ? previous.messages[0] : undefined;
-      return oldest ? historyPageKey(conversationId, oldest.id) : null;
-    },
-    async ([, id, before]) => {
-      const result = await listHistoryPage(id, before, returnPath);
-      if (result.status !== "ok") {
-        throw new Error("A Conversa não foi encontrada.");
-      }
-      return { messages: result.messages, hasMore: result.hasMore };
-    },
-    { fallbackData: [initialPage], revalidateFirstPage: false },
-  );
-
-  // Cada leitura nova do servidor (abrir a Conversa de novo, o `revalidatePath` do Convite) substitui
-  // a página mais recente do cache; as anteriores ficam (spec da F05, "BFF e telas").
-  useEffect(() => {
-    void mutate((current) => [initialPage, ...(current?.slice(1) ?? [])], { revalidate: false });
-  }, [mutate, initialPage]);
+  const { data: pages = [initialPage], mutate } = useConversationHistory(conversationId, initialPage, returnPath);
 
   const setStatus = useCallback((message: Message, status: PendingMessage["status"]) => {
     setPending((current) =>
@@ -150,7 +111,16 @@ export function ChannelConversation({
     [deliver, setStatus],
   );
 
-  const listed = mergeHistory((pages ?? [initialPage]).map(({ messages }) => messages), pending);
+  // A lista e o começo de cada dia, refeitos só quando o cache ou os pendentes mudam.
+  const rows = useMemo(() => {
+    const listed = mergeHistory(
+      pages.map(({ messages }) => messages),
+      pending,
+    );
+    const dates = listed.map(({ item }) => new Date(item.created_at));
+    const days = dates.map(dayKey);
+    return listed.map((entry, index) => ({ ...entry, date: dates[index], startsDay: days[index] !== days[index - 1] }));
+  }, [pages, pending]);
   const now = new Date();
 
   return (
@@ -159,26 +129,20 @@ export function ChannelConversation({
         <div className="flex flex-col pb-2">
           {intro}
           <ol aria-label={listLabel} className="flex flex-col">
-            {listed.map(({ item, status }, index) => {
-              const date = new Date(item.created_at);
-              const day = dayKey(date);
-              const previous = listed[index - 1];
-              const startsDay = isClient && (!previous || dayKey(new Date(previous.item.created_at)) !== day);
-              return (
-                <Fragment key={itemKey(item)}>
-                  {startsDay && (
-                    <li>
-                      <DayDivider label={dayLabel(date, now)} />
-                    </li>
-                  )}
-                  {item.kind === "text" ? (
-                    <MessageItem message={item} status={status} showTime={isClient} onRetry={retry} />
-                  ) : (
-                    <InviteNoticeItem notice={item} />
-                  )}
-                </Fragment>
-              );
-            })}
+            {rows.map(({ item, status, date, startsDay }) => (
+              <Fragment key={itemKey(item)}>
+                {isClient && startsDay && (
+                  <li>
+                    <DayDivider label={dayLabel(date, now)} />
+                  </li>
+                )}
+                {item.kind === "text" ? (
+                  <MessageItem message={item} status={status} showTime={isClient} onRetry={retry} />
+                ) : (
+                  <InviteNoticeItem notice={item} />
+                )}
+              </Fragment>
+            ))}
           </ol>
         </div>
       </div>

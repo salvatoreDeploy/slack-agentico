@@ -1,5 +1,8 @@
 import type { MessageStatus } from "../components/message-item";
-import type { HistoryItem, Message } from "../services/chat-api";
+import type { HistoryItem, Message, MessagePageResult } from "../services/chat-api";
+
+/** Uma página do Histórico no cache do SWR, em ordem crescente. */
+export type HistoryPage = Omit<Extract<MessagePageResult, { status: "ok" }>, "status">;
 
 /** Uma Mensagem desta aba que o servidor ainda não confirmou. */
 export interface PendingMessage {
@@ -8,7 +11,7 @@ export interface PendingMessage {
 }
 
 /** Um item na tela, com o estado do envio. */
-export interface ListedItem {
+interface ListedItem {
   item: HistoryItem;
   status: MessageStatus;
 }
@@ -20,6 +23,15 @@ export interface ListedItem {
  */
 export function itemKey(item: HistoryItem): string {
   return item.kind === "text" ? `${item.author.id}:${item.client_message_id}` : `invite:${item.id}`;
+}
+
+/** Põe um item confirmado na página mais recente; a junção o leva ao lugar do id dele. */
+export function withConfirmed(pages: HistoryPage[] | undefined, item: HistoryItem): HistoryPage[] | undefined {
+  if (!pages?.length) {
+    return pages;
+  }
+  const [newest, ...older] = pages;
+  return [{ ...newest, messages: [...newest.messages, item] }, ...older];
 }
 
 /**
