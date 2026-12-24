@@ -14,7 +14,7 @@
 | Contrato REST da API do chat | `apps/chat-api/openapi.json`, gerado pelo `@nestjs/swagger` (`pnpm openapi`) |
 | Contrato REST do Serviço de agentes | `apps/agents/openapi.json`, gerado pelo FastAPI (planejado) |
 | Catálogo de códigos de erro | Os snapshots OpenAPI, como enum na resposta de erro de cada rota (planejado) |
-| Eventos do WebSocket | Tipos TypeScript em `packages/chat-events/` (planejado) |
+| Eventos do WebSocket | Tipos TypeScript em `packages/chat-events/` |
 | Schema do Banco do chat | `apps/chat-api/migrations/`, migrações do TypeORM |
 | Schema do Banco dos agentes | A definir |
 | Schema do Banco de negócio | Script de carga em `apps/agents/scripts/` (planejado) |
@@ -46,7 +46,7 @@ apps/
                   dois processos do mesmo projeto
     scripts/      script de carga do Banco de negócio                 planejada
 packages/
-  chat-events/    tipos dos eventos do WebSocket, usados por          planejada
+  chat-events/    tipos dos eventos do WebSocket, usados por          existe
                   chat-api e web
 docs/             HLD, LLD, ADRs, brief
 ```
@@ -99,8 +99,8 @@ Os módulos das outras funcionalidades entram com elas.
 | `conversations` | Conversas, Canais e participação: lista os Canais da Pessoa, lê uma Conversa conferindo a participação e grava as participações | existe |
 | `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe; grava e lê também o Aviso no histórico, e recusa a Mensagem na Conversa direta encerrada, perguntando ao `conversations` |
 | `invites` | O Convite a um Canal privado: confere quem convida e o Canal, e grava as participações pelo `conversations` e o Aviso no histórico pelo `messages`, na mesma transação; fica fora dos dois para não haver ciclo entre eles | existe |
-| `events` | Publica os eventos do tempo real: gera o identificador, grava nos eventos de reconexão e emite pelo WebSocket; emite os eventos efêmeros, encerra a conexão de uma Sessão e lê os eventos de reconexão. Não depende de módulo de domínio; `messages`, `invites`, `conversations` e `sessions` dependem dele, e não do `realtime`, para não haver ciclo com o `sessions` (spec da F05, "Módulos da API do chat") | planejada |
-| `realtime` | O gateway do WebSocket: handshake, salas por Pessoa e por Sessão, a resposta `sync` da reconexão, o Aviso de digitando e a "Conferência das Sessões conectadas"; depende de `sessions`, `conversations` e `events` | planejada |
+| `events` | Publica os eventos do tempo real: gera o identificador, grava nos eventos de reconexão e emite pelo WebSocket; emite os eventos efêmeros, encerra a conexão de uma Sessão e lê os eventos de reconexão. Não depende de módulo de domínio; `messages`, `invites`, `conversations` e `sessions` dependem dele, e não do `realtime`, para não haver ciclo com o `sessions` (spec da F05, "Módulos da API do chat") | existe: gera o identificador e emite pelo WebSocket; a gravação e a leitura dos eventos de reconexão e o encerramento da conexão de uma Sessão são `planejada` |
+| `realtime` | O gateway do WebSocket: handshake, salas por Pessoa e por Sessão, a resposta `sync` da reconexão, o Aviso de digitando e a "Conferência das Sessões conectadas"; depende de `sessions`, `conversations` e `events` | existe: o handshake e as salas; o `sync`, o Aviso de digitando e a conferência são `planejada` |
 
 ### Integrações externas
 
@@ -150,7 +150,10 @@ novas tentativas e idempotência").
 - **CSRF:** as mutações do navegador são Server Actions, e o Next recusa a que chega com `Origin`
   diferente do host. Com o `SameSite=Lax`, isso dispensa token CSRF. O REST da API do chat não fica
   exposto ao navegador (HLD, seção 5). A conferência de origem do WebSocket fica na API do chat
-  (HLD 6.1), no handshake, contra a `WEB_ORIGIN` (planejada).
+  (HLD 6.1), no handshake, contra a `WEB_ORIGIN`. A origem tem de ser igual, como texto, à
+  `WEB_ORIGIN`, por isso o schema a exige sem caminho nem barra no fim. A conexão recusada recebe
+  `unauthenticated`, igual em todos os casos; um erro que não é de Sessão, como o banco fora do ar,
+  fica no log.
 - **Identificador de sessão:** token de 32 bytes aleatórios em base64url, entregue só na resposta
   do login. O Banco do chat guarda apenas o SHA-256 dele, para quem lê o banco não conseguir se
   passar por ninguém.
@@ -206,8 +209,9 @@ novas tentativas e idempotência").
 O que precisa ser atômico é do HLD (seção 7, "Regras que pesam no desenho"): a mensagem com as
 menções, as notificações e os contadores; a tarefa delegada com a notificação dela. O evento só sai depois
 do commit, publicado direto pelo service depois que o método transacional retorna, sem tabela de
-saída ([ADR 0027](adr/0027-evento-publicado-depois-do-commit.md)). Onde a transação começa e como
-passa de um módulo a outro estão a definir.
+saída ([ADR 0027](adr/0027-evento-publicado-depois-do-commit.md)). Uma falha na publicação fica
+no log e não muda a resposta: o que foi gravado está no banco, e a repetição do envio não publica
+de novo. Onde a transação começa e como passa de um módulo a outro estão a definir.
 
 ### Erros
 
@@ -259,6 +263,8 @@ para o log, estão a definir.
 - Cada projeto tem um módulo de configuração só, que lê e valida as variáveis uma vez na subida.
   Nenhum outro arquivo lê `process.env` ou `os.environ`; as peças recebem a configuração já
   tipada.
+- O CLI das migrações valida só o `DATABASE_URL`, para uma variável nova da aplicação não travar as
+  migrações.
 - Faltou uma variável obrigatória: o processo falha na subida, com o nome da variável na
   mensagem, e nunca no primeiro uso. Assim, a conferência de saúde da PaaS barra a versão nova e
   mantém a anterior (HLD, seção 9).
@@ -342,11 +348,11 @@ para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) fi
   criação), até o "Tamanho da página do histórico", e o campo `has_more`. A paginação das outras
   listas está a definir.
 - Erros: "Conceitos transversais de implementação", seção "Erros".
-- Eventos do WebSocket: tipos em `packages/chat-events/`, consumidos por `chat-api` e `web`. Os
-  planejados estão na spec da F05, "Eventos", até o pacote recebê-los.
+- Eventos do WebSocket: tipos em `packages/chat-events/`, consumidos por `chat-api` e `web`.
 - WebSocket: o handshake leva o cookie de sessão e passa pela conferência de origem ("Segurança");
   o cliente informa no `auth` o `last_event_id`, o último evento durável que aplicou, e o servidor
-  responde `sync`, com os eventos seguintes ou "perdido" (spec da F05, "Reconexão"; planejada).
+  responde `sync`, com os eventos seguintes ou "perdido" (spec da F05, "Reconexão"; o `last_event_id`
+  e o `sync` são `planejada`).
 
 **Índice das rotas**
 
@@ -518,8 +524,10 @@ aparecer no endereço.
   leitura, confirmados depois dela, e as páginas anteriores ficam como estão.
 - O Histórico na tela é a junção das páginas com as Mensagens desta aba ainda não confirmadas (spec
   da F05, "Juntar o Histórico").
-- Planejada: cada evento do WebSocket atualiza o cache direto, sem nova requisição, e as não lidas e
-  as notificações entram nele com a F06 e a F08. Na primeira conexão de uma aba e na resposta
+- O `history.item_added` entra direto no cache do Histórico, sem nova requisição, sem repetir o
+  item que a resposta do envio já pôs; a Conversa que não está no cache fica como está.
+- Planejada: os outros eventos do WebSocket atualizam o cache direto, sem nova requisição, e as não
+  lidas e as notificações entram nele com a F06 e a F08. Na primeira conexão de uma aba e na resposta
   "perdido" da reconexão, o cliente revalida a Conversa aberta e a barra lateral, preservando o
   texto do campo de Mensagem.
 
@@ -613,8 +621,8 @@ outras chegam com as funcionalidades que as usam.
 | `CHAT_API_URL` | Web | Endereço interno da API do chat, usado pelo BFF | Variável da PaaS |
 | `SESSION_COOKIE_DOMAIN` | Web | `Domain` do cookie de sessão; vazio deixa o cookie só de host | Variável da PaaS |
 | `REDIS_URL` | API do chat | Conexão com o Redis dos eventos de reconexão (planejada, F05) | Segredo da PaaS |
-| `WEB_ORIGIN` | API do chat | Origem aceita no handshake do WebSocket (planejada, F05) | Variável da PaaS |
-| `CHAT_API_PUBLIC_URL` | Web | Endereço público da API do chat, que o navegador usa no WebSocket (planejada, F05) | Variável da PaaS |
+| `WEB_ORIGIN` | API do chat | Origem aceita no handshake do WebSocket | Variável da PaaS |
+| `CHAT_API_PUBLIC_URL` | Web | Endereço público da API do chat, que o navegador usa no WebSocket | Variável da PaaS |
 
 ## 10. Ambiente de desenvolvimento
 
