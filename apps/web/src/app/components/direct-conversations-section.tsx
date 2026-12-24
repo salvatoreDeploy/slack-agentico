@@ -1,7 +1,11 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { listDirectConversationsForSidebar } from "../actions/list-sidebar";
+import { useServerSeededSWR } from "../hooks/use-server-seeded-swr";
 import type { DirectConversationListItem } from "../services/chat-api";
 import { directConversationPath } from "../utils/conversation-path";
+import { DIRECT_CONVERSATIONS_KEY } from "../utils/swr-keys";
 import { withOpenConversation } from "../utils/direct-conversation-order";
 import { UNKNOWN_PERSON_NAME } from "../utils/unknown-person";
 import { Avatar, UnknownAvatar } from "./avatar";
@@ -21,9 +25,19 @@ interface DirectConversationsSectionProps {
 /**
  * A seção Conversas diretas da barra lateral (spec da F04, "Barra lateral"): as linhas na ordem da
  * API, com a Conversa aberta e ainda vazia na posição dela, e "Nova conversa" no fim. A Conversa
- * encerrada vem por último, como "alguém".
+ * encerrada vem por último, como "alguém". Lê do cache do SWR, com a lista do layout como dado
+ * inicial (spec da F05, "BFF e telas").
  */
-export function DirectConversationsSection({ directConversations, viewerId }: DirectConversationsSectionProps) {
+export function DirectConversationsSection({
+  directConversations: serverDirectConversations,
+  viewerId,
+}: DirectConversationsSectionProps) {
+  const pathname = usePathname();
+  const { data: directConversations = serverDirectConversations } = useServerSeededSWR(
+    DIRECT_CONVERSATIONS_KEY,
+    serverDirectConversations,
+    () => listDirectConversationsForSidebar(pathname),
+  );
   const open = useOpenDirectConversation();
   const rows = withOpenConversation(directConversations, open);
   return (

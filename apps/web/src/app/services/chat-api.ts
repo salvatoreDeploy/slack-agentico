@@ -468,11 +468,13 @@ export type MessagePageResult =
   | { status: "unauthenticated" };
 
 /**
- * A página mais recente do histórico: `GET /v1/conversations/:id/messages`, em ordem crescente
- * (LLD, "Interfaces"). Lança `ChatApiUnavailableError` numa falha de rede ou num 5xx.
+ * Uma página do histórico: `GET /v1/conversations/:id/messages`, em ordem crescente (LLD,
+ * "Interfaces"). Sem `before`, a mais recente; com ele, a anterior a esse id. Lança
+ * `ChatApiUnavailableError` numa falha de rede ou num 5xx.
  */
-export async function listMessages(token: string, id: string): Promise<MessagePageResult> {
-  const response = await getWithSession(`/v1/conversations/${encodeURIComponent(id)}/messages`, token);
+export async function listMessages(token: string, id: string, before?: string): Promise<MessagePageResult> {
+  const query = before ? `?${new URLSearchParams({ before })}` : "";
+  const response = await getWithSession(`/v1/conversations/${encodeURIComponent(id)}/messages${query}`, token);
   switch (response.status) {
     case 200: {
       const body = (await response.json()) as { messages: HistoryItem[]; has_more: boolean };
