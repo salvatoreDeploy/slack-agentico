@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import type { HistoryItem, InviteNotice, Message } from "../services/chat-api";
+import { mergeHistory } from "./history-merge";
+
+const ANA = { id: "p-ana", name: "Ana Lima", username: "ana" };
+
+/** Uma Mensagem de Ana; o `id` em UUID v7 ordena pela hora de recebimento. */
+function message(id: string, clientMessageId = `c-${id}`): Message {
+  return {
+    id,
+    conversation_id: "conv",
+    kind: "text",
+    client_message_id: clientMessageId,
+    author: ANA,
+    body: `texto ${id}`,
+    created_at: "2026-12-24T10:00:00.000Z",
+  };
+}
+
+function notice(id: string): InviteNotice {
+  return { id, conversation_id: "conv", kind: "invite", created_at: "2026-12-24T10:00:00.000Z", actor: ANA, invitees: [] };
+}
+
+function ids(listed: { item: HistoryItem }[]): string[] {
+  return listed.map(({ item }) => item.id);
+}
+
+// A junção do Histórico (spec da F05, "BFF e telas", "Juntar o Histórico").
+describe("mergeHistory", () => {
+  it("mostra uma vez só o item repetido em duas páginas", () => {
+    const listed = mergeHistory([[message("0002"), notice("0003")], [message("0001"), message("0002"), notice("0003")]], []);
+    expect(ids(listed)).toEqual(["0001", "0002", "0003"]);
+  });
+
+  it("ordena os confirmados pelo id, mesmo com as páginas fora de ordem", () => {
+    const listed = mergeHistory([[message("0005"), message("0004")], [message("0002"), notice("0003")]], []);
+    expect(ids(listed)).toEqual(["0002", "0003", "0004", "0005"]);
+  });
+
+  it("deixa as Mensagens enviando e com falha no fim, na ordem de envio", () => {
+    const listed = mergeHistory(
+      [[message("0001"), message("0009")]],
+      [
+        { message: message("p-b"), status: "failed" },
+        { message: message("p-a"), status: "sending" },
+      ],
+    );
+    expect(listed.map(({ item, status }) => `${item.id}:${status}`)).toEqual([
+      "0001:sent",
+      "0009:sent",
+      "p-b:failed",
+      "p-a:sending",
+    ]);
+  });
+
+  it("tira a Mensagem pendente que já veio confirmada pelo servidor", () => {
+    const listed = mergeHistory([[message("0001"), message("0002", "c-pendente")]], [
+      { message: message("c-pendente", "c-pendente"), status: "sending" },
+    ]);
+    expect(listed.map(({ item, status }) => `${item.id}:${status}`)).toEqual(["0001:sent", "0002:sent"]);
+  });
+
+  it("põe no lugar do id a Mensagem que a nova tentativa devolveu já gravada", () => {
+    // O servidor gravou a Mensagem na primeira vez (0002), e a resposta se perdeu (história 15).
+    const listed = mergeHistory([[message("0002", "c-retry"), message("0001"), message("0003")]], []);
+    expect(ids(listed)).toEqual(["0001", "0002", "0003"]);
+  });
+});

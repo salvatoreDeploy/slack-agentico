@@ -4,6 +4,7 @@ import { ProfilePanel } from "../../components/profile-panel";
 import { ProfilePanelProvider } from "../../components/profile-panel-context";
 import { Rail } from "../../components/rail";
 import { Sidebar } from "../../components/sidebar";
+import { SwrProvider } from "../../components/swr-provider";
 import { Toaster } from "../../components/toaster";
 import { getMe, listChannels, listDirectConversations } from "../../services/chat-api";
 import { signInPath } from "../../utils/return-path";
@@ -14,7 +15,8 @@ import { sessionToken } from "../../utils/session-token";
  * A casca das telas com Sessão. Confere a Sessão de verdade na API do chat; um 401 passa pelo
  * Route Handler que apaga o cookie, porque um Server Component não grava cookie (LLD, "Sessão no
  * cliente"). Uma falha de rede ou um 5xx sobe para a porta "Erro de sessão". Carrega também os
- * Canais e as Conversas diretas da barra lateral, e guarda o painel de perfil, ao lado da Conversa.
+ * Canais e as Conversas diretas da barra lateral, que são o dado inicial do cache do SWR, e guarda o
+ * painel de perfil, ao lado da Conversa.
  */
 export default async function ShellLayout({ children }: LayoutProps<"/">) {
   const token = await sessionToken();
@@ -35,20 +37,22 @@ export default async function ShellLayout({ children }: LayoutProps<"/">) {
   }
 
   return (
-    <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
-      <ProfilePanelProvider>
-        <div className="flex h-full flex-1">
-          <Rail person={me.person} />
-          <Sidebar
-            channels={channels.channels}
-            directConversations={directConversations.directConversations}
-            viewerId={me.person.id}
-          />
-          <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
-          <ProfilePanel />
-          <Toaster />
-        </div>
-      </ProfilePanelProvider>
-    </OpenDirectConversationProvider>
+    <SwrProvider>
+      <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
+        <ProfilePanelProvider>
+          <div className="flex h-full flex-1">
+            <Rail person={me.person} />
+            <Sidebar
+              channels={channels.channels}
+              directConversations={directConversations.directConversations}
+              viewerId={me.person.id}
+            />
+            <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
+            <ProfilePanel />
+            <Toaster />
+          </div>
+        </ProfilePanelProvider>
+      </OpenDirectConversationProvider>
+    </SwrProvider>
   );
 }

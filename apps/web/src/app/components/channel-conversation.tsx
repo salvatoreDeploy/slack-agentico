@@ -1,33 +1,34 @@
 "use client";
 
-import { Fragment, useCallback, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import useSWRInfinite from "swr/infinite";
+import { listHistoryPage } from "../actions/list-history-page";
 import { sendMessage } from "../actions/send-message";
 import { useIsClient } from "../hooks/use-is-client";
 import type { HistoryItem, Message } from "../services/chat-api";
+import { itemKey, mergeHistory, type PendingMessage } from "../utils/history-merge";
 import { dayKey, dayLabel } from "../utils/message-time";
+import { historyPageKey, type HistoryPageKey } from "../utils/swr-keys";
 import { DayDivider } from "./day-divider";
 import { InviteNoticeItem } from "./invite-notice-item";
 import { MessageComposer } from "./message-composer";
-import { MessageItem, type MessageStatus } from "./message-item";
+import { MessageItem } from "./message-item";
 import { useIsUnlistedDirectConversation } from "./open-direct-conversation-context";
 
-/**
- * A identidade de um item do histórico que não muda da confirmação em diante. Na Mensagem, o autor
- * com o id gerado no cliente, o par único no banco (LLD, "Concorrência e idempotência"); no Aviso,
- * que só vem do servidor, o id.
- */
-function itemKey(item: HistoryItem): string {
-  return item.kind === "text" ? `${item.author.id}:${item.client_message_id}` : `invite:${item.id}`;
+/** Uma página do Histórico no cache do SWR, em ordem crescente. */
+export interface HistoryPage {
+  messages: HistoryItem[];
+  hasMore: boolean;
 }
 
-/** Uma Mensagem enviada nesta visita, com o estado do envio. */
-interface ListedMessage {
-  message: Message;
-  status: MessageStatus;
+/** Põe a Mensagem confirmada na página mais recente do cache; a junção a leva ao lugar do id dela. */
+function withConfirmed(pages: HistoryPage[] | undefined, message: Message): HistoryPage[] | undefined {
+  if (!pages || pages.length === 0) {
+    return pages;
+  }
+  const [newest, ...older] = pages;
+  return [{ ...newest, messages: [...newest.messages, message] }, ...older];
 }
-
-/** Um item na tela: um do servidor, com a Mensagem já enviada, ou uma Mensagem desta visita. */
-type ListedItem = { item: HistoryItem; status: MessageStatus };
 
 interface ChannelConversationProps {
   conversationId: string;
@@ -39,8 +40,8 @@ interface ChannelConversationProps {
   returnPath: string;
   /** A Pessoa da Sessão, autora das Mensagens que ela envia. */
   author: Message["author"];
-  /** As Mensagens e os Avisos no histórico que vieram do servidor, na ordem. */
-  initialMessages: HistoryItem[];
+  /** A página mais recente do Histórico, lida pelo Server Component: o dado inicial do cache. */
+  initialPage: HistoryPage;
   /** O começo da Conversa, mostrado acima da primeira Mensagem quando não há páginas anteriores. */
   intro: ReactNode;
   /**
@@ -52,8 +53,9 @@ interface ChannelConversationProps {
 
 /**
  * O histórico e o composer de uma Conversa, Canal ou Conversa direta (specs da F02, "BFF e telas", e
- * da F04). As Mensagens enviadas nesta visita
- * ficam no estado local, sobre as que vieram do servidor ("Estado do cliente"). O Aviso no
+ * da F04). O Histórico vem do cache do SWR, pela paginação infinita, com a página mais recente do
+ * servidor como dado inicial; as Mensagens desta aba ainda não confirmadas ficam no estado do
+ * componente, e a junção das duas monta a lista (spec da F05, "Juntar o Histórico"). O Aviso no
  * histórico só vem do servidor e entra no separador de dia como qualquer item (spec da F03). O
  * horário e os separadores de dia só aparecem no navegador, que sabe o fuso.
  */
@@ -63,45 +65,69 @@ export function ChannelConversation({
   placeholder,
   returnPath,
   author,
-  initialMessages,
+  initialPage,
   intro,
   closedNotice,
 }: ChannelConversationProps) {
-  const [sent, setSent] = useState<ListedMessage[]>([]);
+  const [pending, setPending] = useState<PendingMessage[]>([]);
   const isClient = useIsClient();
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // A primeira Mensagem da Conversa direta que a barra lateral ainda não lista revalida a casca.
   const revalidateSidebar = useIsUnlistedDirectConversation(conversationId);
 
-  const setStatus = useCallback((pending: Message, next: ListedMessage) => {
-    setSent((current) =>
-      current.map((item) => (item.message.client_message_id === pending.client_message_id ? next : item)),
+  const { data: pages, mutate } = useSWRInfinite<HistoryPage, Error, (index: number, previous: HistoryPage | null) => HistoryPageKey | null>(
+    (index, previous) => {
+      if (index === 0) {
+        return historyPageKey(conversationId, null);
+      }
+      const oldest = previous?.hasMore ? previous.messages[0] : undefined;
+      return oldest ? historyPageKey(conversationId, oldest.id) : null;
+    },
+    async ([, id, before]) => {
+      const result = await listHistoryPage(id, before, returnPath);
+      if (result.status !== "ok") {
+        throw new Error("A Conversa não foi encontrada.");
+      }
+      return { messages: result.messages, hasMore: result.hasMore };
+    },
+    { fallbackData: [initialPage], revalidateFirstPage: false },
+  );
+
+  // Cada leitura nova do servidor (abrir a Conversa de novo, o `revalidatePath` do Convite) substitui
+  // a página mais recente do cache; as anteriores ficam (spec da F05, "BFF e telas").
+  useEffect(() => {
+    void mutate((current) => [initialPage, ...(current?.slice(1) ?? [])], { revalidate: false });
+  }, [mutate, initialPage]);
+
+  const setStatus = useCallback((message: Message, status: PendingMessage["status"]) => {
+    setPending((current) =>
+      current.map((item) => (item.message.client_message_id === message.client_message_id ? { message, status } : item)),
     );
   }, []);
 
   /** Chama a Server Action com o `client_message_id` da Mensagem: a nova tentativa não duplica. */
   const deliver = useCallback(
-    async (pending: Message) => {
+    async (message: Message) => {
       const result = await sendMessage(
         conversationId,
-        pending.client_message_id,
-        pending.body,
+        message.client_message_id,
+        message.body,
         returnPath,
         revalidateSidebar,
-      ).catch(
-        () => ({ status: "failed" }) as const,
-      );
-      setStatus(
-        pending,
-        result.status === "sent" ? { message: result.message, status: "sent" } : { message: pending, status: "failed" },
-      );
+      ).catch(() => ({ status: "failed" }) as const);
+      if (result.status !== "sent") {
+        setStatus(message, "failed");
+        return;
+      }
+      void mutate((current) => withConfirmed(current, result.message), { revalidate: false });
+      setPending((current) => current.filter((item) => item.message.client_message_id !== message.client_message_id));
     },
-    [conversationId, returnPath, revalidateSidebar, setStatus],
+    [conversationId, returnPath, revalidateSidebar, setStatus, mutate],
   );
 
   function send(body: string) {
     const clientMessageId = crypto.randomUUID();
-    const pending: Message = {
+    const message: Message = {
       id: clientMessageId,
       conversation_id: conversationId,
       kind: "text",
@@ -110,29 +136,22 @@ export function ChannelConversation({
       body,
       created_at: new Date().toISOString(),
     };
-    setSent((current) => [...current, { message: pending, status: "sending" }]);
-    void deliver(pending);
+    setPending((current) => [...current, { message, status: "sending" }]);
+    void deliver(message);
   }
 
   /** "Tentar de novo": volta a Mensagem a `sending` e devolve o foco ao composer. */
   const retry = useCallback(
-    (pending: Message) => {
-      setStatus(pending, { message: pending, status: "sending" });
+    (message: Message) => {
+      setStatus(message, "sending");
       composerRef.current?.focus();
-      void deliver(pending);
+      void deliver(message);
     },
     [deliver, setStatus],
   );
 
-  // Ao voltar a um Canal, o Next preserva este estado e a página traz de novo do servidor as
-  // Mensagens enviadas na visita anterior: as que já vieram do servidor saem do estado local.
-  const fromServer = new Set(initialMessages.map(itemKey));
-  const listed: ListedItem[] = [
-    ...initialMessages.map((item) => ({ item, status: "sent" as const })),
-    ...sent.filter(({ message }) => !fromServer.has(itemKey(message))).map(({ message, status }) => ({ item: message, status })),
-  ];
+  const listed = mergeHistory((pages ?? [initialPage]).map(({ messages }) => messages), pending);
   const now = new Date();
-  let previousDay: string | undefined;
 
   return (
     <>
@@ -140,11 +159,11 @@ export function ChannelConversation({
         <div className="flex flex-col pb-2">
           {intro}
           <ol aria-label={listLabel} className="flex flex-col">
-            {listed.map(({ item, status }) => {
+            {listed.map(({ item, status }, index) => {
               const date = new Date(item.created_at);
               const day = dayKey(date);
-              const startsDay = isClient && day !== previousDay;
-              previousDay = day;
+              const previous = listed[index - 1];
+              const startsDay = isClient && (!previous || dayKey(new Date(previous.item.created_at)) !== day);
               return (
                 <Fragment key={itemKey(item)}>
                   {startsDay && (

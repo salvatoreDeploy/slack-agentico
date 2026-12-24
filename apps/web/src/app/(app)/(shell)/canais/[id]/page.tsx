@@ -95,7 +95,7 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
         placeholder={`Mensagem para #${conversation.name}`}
         returnPath={channelPath(conversation.id)}
         author={me.person}
-        initialMessages={page.messages}
+        initialPage={{ messages: page.messages, hasMore: page.hasMore }}
         intro={
           page.hasMore ? null : (
             <ConversationIntro

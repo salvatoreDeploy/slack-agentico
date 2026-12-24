@@ -1,10 +1,6 @@
 import type { Channel, DirectConversationListItem } from "../services/chat-api";
-import { channelPath } from "../utils/conversation-path";
-import { ChannelIcon } from "./channel-icon";
-import { CreateChannelDialog } from "./create-channel-dialog";
+import { ChannelsSection } from "./channels-section";
 import { DirectConversationsSection } from "./direct-conversations-section";
-import { SidebarRow } from "./sidebar-row";
-import { SidebarSection } from "./sidebar-section";
 
 /** Nome do Workspace, fixo no MVP: há um Workspace só por instalação. */
 const WORKSPACE_NAME = "Full Cycle";
@@ -28,18 +24,7 @@ export function Sidebar({ channels, directConversations, viewerId }: SidebarProp
         <h2 className="text-title font-black text-sidebar-fg-strong">{WORKSPACE_NAME}</h2>
       </header>
       <nav aria-label="Canais e conversas" className="flex-1 overflow-y-auto py-3">
-        <SidebarSection title="Canais">
-          {channels.map((channel) => (
-            <li key={channel.id}>
-              <SidebarRow href={channelPath(channel.id)} icon={<ChannelIcon type={channel.type} />}>
-                {channel.name}
-              </SidebarRow>
-            </li>
-          ))}
-          <li>
-            <CreateChannelDialog />
-          </li>
-        </SidebarSection>
+        <ChannelsSection channels={channels} />
         <DirectConversationsSection directConversations={directConversations} viewerId={viewerId} />
       </nav>
     </aside>
