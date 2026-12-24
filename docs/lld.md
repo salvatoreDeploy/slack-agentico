@@ -30,7 +30,11 @@ Um repositório com três aplicações implantadas separadamente (HLD, seção 5
 compartilhado. `web`, `chat-api` e `chat-events` são projetos pnpm independentes, cada um com o
 seu lockfile, sem workspace ([ADR 0017](adr/0017-projetos-pnpm-independentes.md)); `chat-events`
 entra em `web` e em `chat-api` como dependência `file:../../packages/chat-events`, e uma mudança
-nele exige reinstalar nos dois projetos. O projeto `agents` é gerenciado pelo uv.
+nele exige reinstalar nos dois projetos. O `chat-events` é JavaScript ESM, sem build e sem
+dependências: um `index.js` só com a comparação de identificadores e um `index.d.ts` com os tipos,
+escrito à mão. O Node não executa TypeScript dentro de `node_modules`, e um build próprio teria de
+rodar antes do `pnpm install` dos dois projetos. O teste da comparação fica na suíte de unidade da
+API do chat. O projeto `agents` é gerenciado pelo uv.
 
 ```
 apps/

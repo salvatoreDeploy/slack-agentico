@@ -1,6 +1,6 @@
 # 03: Mensagens na hora
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** o tracer bullet do tempo real. A Mensagem de outra Pessoa aparece para quem
 está com a Conversa aberta sem recarregar, e a da mesma Pessoa enviada em outra aba aparece uma
