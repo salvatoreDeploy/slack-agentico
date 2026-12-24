@@ -1,6 +1,6 @@
 # 02: Histórico e barra lateral no SWR
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** refatoração prévia, sem mudança visível para a Pessoa. A lista da Conversa e
 as duas listas da barra lateral passam a ler do cache do SWR, com os dados iniciais vindos dos
