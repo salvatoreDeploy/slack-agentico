@@ -745,3 +745,12 @@ export function collectRealtimePayloads(page: Page): () => Promise<string[]> {
   });
   return async () => [...frames, ...(await Promise.all(bodies))];
 }
+
+/**
+ * Recusa a conexão do tempo real nas próximas aberturas da página, para os cenários de antes da F05
+ * em que nenhum evento pode confirmar a Mensagem, como o envio cuja resposta se perdeu.
+ */
+export async function blockRealtime(page: Page): Promise<void> {
+  await page.route((url) => isRealtimeUrl(url.href), (route) => route.abort());
+  await page.routeWebSocket((url) => isRealtimeUrl(url.href), (ws) => ws.close());
+}
