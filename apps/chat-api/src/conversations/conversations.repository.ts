@@ -92,6 +92,15 @@ export class ConversationsRepository {
       .getMany();
   }
 
+  /** Os ids das Pessoas que participam da Conversa, sem ordem: os destinatários de um evento. */
+  async listParticipantIds(conversationId: string): Promise<string[]> {
+    const rows: { person_id: string }[] = await this.txHost.tx.query(
+      'SELECT person_id FROM participations WHERE conversation_id = $1',
+      [conversationId],
+    );
+    return rows.map((row) => row.person_id);
+  }
+
   /** Se a Pessoa participa da Conversa, pela chave primária da participação. */
   async isParticipant(conversationId: string, personId: string): Promise<boolean> {
     const rows: unknown[] = await this.txHost.tx.query(

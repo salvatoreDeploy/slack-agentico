@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { loadEnv } from '../config/env.schema.js';
+import { loadDatabaseUrl } from '../config/env.schema.js';
 import { BASE_DATA_SOURCE_OPTIONS } from './database-options.js';
 
 const PROJECT_ROOT = join(import.meta.dirname, '..', '..');
@@ -12,7 +12,7 @@ const PROJECT_ROOT = join(import.meta.dirname, '..', '..');
  */
 export default new DataSource({
   ...BASE_DATA_SOURCE_OPTIONS,
-  url: loadEnv().DATABASE_URL,
+  url: loadDatabaseUrl(),
   entities: [join(PROJECT_ROOT, 'src/**/*.entity.ts')],
   migrations: [join(PROJECT_ROOT, 'migrations/*.ts')],
 });

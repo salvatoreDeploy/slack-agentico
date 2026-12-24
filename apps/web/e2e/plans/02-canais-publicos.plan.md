@@ -235,12 +235,14 @@ no passo 2, ela é confirmada, sem o aviso nem o botão.
 **File:** `e2e/02-canais-publicos/tentar-de-novo-nao-duplica.spec.ts`
 
 Steps:
-1. Entregar o envio à API (`route.fetch()`) e responder ao navegador com uma falha
+1. Recusar a conexão do tempo real da página (fixture `blockRealtime`, desde a F05), para o
+   evento não confirmar a Mensagem cuja resposta se perdeu.
+2. Entregar o envio à API (`route.fetch()`) e responder ao navegador com uma falha
    (`route.abort()`).
-2. Liberar o envio, clicar em "Tentar de novo" e recarregar a página.
+3. Liberar o envio, clicar em "Tentar de novo" e recarregar a página.
 
-Expected: no passo 1, a Mensagem aparece como não enviada, embora a API a tenha gravado; depois
-do passo 2, o Canal tem uma Mensagem só com esse texto.
+Expected: no passo 2, a Mensagem aparece como não enviada, embora a API a tenha gravado; depois
+do passo 3, o Canal tem uma Mensagem só com esse texto.
 
 ### 3.3 tentar-de-novo-pelo-teclado
 

@@ -24,3 +24,48 @@ Steps:
 Expected: o histórico mostra a Mensagem, a barra lateral mostra o Canal, e nenhuma Server Action
 foi chamada: o Histórico e as listas da barra lateral vêm dos Server Components, como dados
 iniciais do cache.
+
+## 2. Mensagens na hora
+
+As fixtures `realtimeOf`, `frameWith` e `collectRealtimePayloads` esperam a conexão do tempo real
+da página, um quadro com um texto e o que o tempo real entregou à página.
+
+### 2.1 mensagem-de-outra-pessoa-sem-recarregar
+
+**File:** `e2e/05-tempo-real/mensagem-de-outra-pessoa-sem-recarregar.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa.
+2. Num segundo contexto, entrar como a outra Pessoa, abrir o Canal e esperar o tempo real dela.
+3. Abrir o Canal na página da Pessoa e passar a registrar as Server Actions da outra Pessoa.
+4. Enviar uma Mensagem pela página da Pessoa.
+
+Expected: a Mensagem aparece no Histórico da outra Pessoa sem recarregar e sem nenhuma Server
+Action na página dela.
+
+### 2.2 propria-mensagem-uma-vez-na-outra-aba
+
+**File:** `e2e/05-tempo-real/propria-mensagem-uma-vez-na-outra-aba.spec.ts`
+
+Steps:
+1. Criar um Canal privado só com a Pessoa e abri-lo em duas páginas do mesmo contexto, esperando o
+   tempo real de cada uma.
+2. Na página que envia, segurar a resposta do envio até o evento da mesma Mensagem chegar a ela.
+3. Enviar uma Mensagem e esperar a resposta seguir.
+
+Expected: nas duas páginas, a Mensagem aparece uma vez só, sem "Enviando" (`aria-busy`).
+
+### 2.3 fora-do-canal-privado-nao-recebe
+
+**File:** `e2e/05-tempo-real/fora-do-canal-privado-nao-recebe.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa, e outro com a Pessoa e a terceira Pessoa.
+2. Abrir o primeiro Canal na página da outra Pessoa, com o tempo real pronto.
+3. Num terceiro contexto, passar a juntar o que o tempo real entrega, entrar como a terceira Pessoa
+   e esperar o tempo real dela.
+4. Enviar uma Mensagem no primeiro Canal pela página da Pessoa.
+5. Enviar a Mensagem seguinte no Canal da terceira Pessoa e esperar o quadro dela chegar.
+
+Expected: a outra Pessoa vê a primeira Mensagem, e nada do que chegou à terceira Pessoa, nos quadros
+do WebSocket e nas respostas do polling, traz o texto dela.

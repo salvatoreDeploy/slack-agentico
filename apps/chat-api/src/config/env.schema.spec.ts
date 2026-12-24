@@ -1,5 +1,10 @@
 import { validateEnv } from './env.schema.js';
 
+const REQUIRED = {
+  DATABASE_URL: 'postgres://chat:chat@postgres:5432/chat',
+  WEB_ORIGIN: 'http://localhost:3000',
+};
+
 describe('validateEnv', () => {
   it('falha com o nome da variável quando falta uma obrigatória', () => {
     const env = { PORT: '3000' };
@@ -7,21 +12,38 @@ describe('validateEnv', () => {
     expect(() => validateEnv(env)).toThrow(/DATABASE_URL/);
   });
 
-  it('aplica os padrões de PORT e LOG_LEVEL', () => {
-    const env = { DATABASE_URL: 'postgres://chat:chat@postgres:5432/chat' };
+  it('falha com o nome da variável quando falta o WEB_ORIGIN', () => {
+    const env = { DATABASE_URL: REQUIRED.DATABASE_URL };
 
-    const config = validateEnv(env);
+    expect(() => validateEnv(env)).toThrow(/WEB_ORIGIN/);
+  });
+
+  it('aplica os padrões de PORT e LOG_LEVEL', () => {
+    const config = validateEnv({ ...REQUIRED });
 
     expect(config).toEqual({
       DATABASE_URL: 'postgres://chat:chat@postgres:5432/chat',
+      WEB_ORIGIN: 'http://localhost:3000',
       PORT: 3000,
       LOG_LEVEL: 'info',
     });
   });
 
   it('falha com o nome da variável quando o valor é inválido', () => {
-    const env = { DATABASE_URL: 'postgres://chat:chat@postgres:5432/chat', LOG_LEVEL: 'alto' };
+    const env = { ...REQUIRED, LOG_LEVEL: 'alto' };
 
     expect(() => validateEnv(env)).toThrow(/LOG_LEVEL/);
+  });
+
+  it('falha com o nome da variável quando o WEB_ORIGIN não é uma URL', () => {
+    const env = { ...REQUIRED, WEB_ORIGIN: 'localhost' };
+
+    expect(() => validateEnv(env)).toThrow(/WEB_ORIGIN/);
+  });
+
+  it('falha com o nome da variável quando o WEB_ORIGIN tem caminho ou barra no fim', () => {
+    const env = { ...REQUIRED, WEB_ORIGIN: 'http://localhost:3000/' };
+
+    expect(() => validateEnv(env)).toThrow(/WEB_ORIGIN/);
   });
 });

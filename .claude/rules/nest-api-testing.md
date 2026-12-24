@@ -33,7 +33,9 @@ edit ou lendo o arquivo
 
 ### Teste end-to-end
 
-**O teste end-to-end** sempre interage com a aplicação pelo HTTP. Ele deve usar `createTestApp()` para subir a aplicação e `app.close()` para fechá-la no fim.
+**O teste end-to-end** sempre interage com a aplicação pelo HTTP ou pelo WebSocket. Ele deve usar `createTestApp()` para subir a aplicação e `app.close()` para fechá-la no fim.
+
+**No WebSocket,** o teste conecta pelo cliente do Socket.IO, com os atalhos de `test/support/realtime-client.ts`: `connectSocket` (o Act de um teste de handshake) e `nextEvent`, que espera o próximo evento com prazo. O Act de um teste de evento é a requisição HTTP que o publica. A ausência de um evento é provada por um evento seguinte que chega antes dele, e nunca por uma espera fixa. Cada socket aberto é fechado no fim do teste.
 
 
 ## Preparar e desfazer com hooks

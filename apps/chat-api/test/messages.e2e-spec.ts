@@ -5,6 +5,7 @@ import { App } from 'supertest/types.js';
 import { createPerson, login, sessionCookie, TestPerson } from './support/auth-routes.js';
 import { insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
+import { sendMessage } from './support/message-routes.js';
 import { deletePerson, insertInviteNotice, insertMessages, renamePerson } from './support/message-rows.js';
 import { closeTestDatabase } from './support/test-database.js';
 
@@ -43,11 +44,8 @@ describe('Mensagens de uma Conversa (e2e)', () => {
     return { person, token, channelId: channel.id };
   }
 
-  function send(token: string, channelId: string, body: string, clientMessageId: string = randomUUID()) {
-    return request(app.getHttpServer())
-      .post(`/v1/conversations/${channelId}/messages`)
-      .set('Cookie', sessionCookie(token))
-      .send({ client_message_id: clientMessageId, body });
+  function send(token: string, channelId: string, body: string, clientMessageId?: string) {
+    return sendMessage(app, token, channelId, body, clientMessageId);
   }
 
   function history(token: string, channelId: string, before?: string) {

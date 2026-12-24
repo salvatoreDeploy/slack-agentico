@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test as base, expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { test as base, expect, type Locator, type Page, type Request, type Route, type WebSocket } from "@playwright/test";
 import pg from "pg";
 
 /** Senha de teste das Pessoas criadas pela fixture `person`. */
@@ -703,4 +703,54 @@ export async function expectProfile(panel: Locator, person: TestPerson): Promise
   for (const label of ["Cargo", "Telefone", "Status", "Presença"]) {
     await expect(panel.locator("dt", { hasText: label }).locator("xpath=following-sibling::dd[1]")).toHaveText("—");
   }
+}
+
+/** Se o endereço é o do Socket.IO da API do chat. */
+function isRealtimeUrl(url: string): boolean {
+  return url.includes("/socket.io/");
+}
+
+/**
+ * Espera o tempo real da página ficar pronto: o WebSocket do Socket.IO aberto, depois do handshake,
+ * com o primeiro quadro recebido. Chame antes de abrir a página, para não perder a conexão, e espere
+ * antes de enviar, para o evento não chegar antes de a página estar nas salas.
+ */
+export async function realtimeOf(page: Page): Promise<WebSocket> {
+  const socket = await page.waitForEvent("websocket", (ws) => isRealtimeUrl(ws.url()));
+  await socket.waitForEvent("framereceived");
+  return socket;
+}
+
+/** Espera um quadro do WebSocket do tempo real com o texto. */
+export async function frameWith(socket: WebSocket, text: string): Promise<void> {
+  await socket.waitForEvent("framereceived", { predicate: (frame) => String(frame.payload).includes(text) });
+}
+
+/**
+ * Junta tudo o que o tempo real entrega à página, nos quadros do WebSocket e nas respostas do
+ * polling do Socket.IO, para provar que um texto não chegou. Chame antes de abrir a página.
+ */
+export function collectRealtimePayloads(page: Page): () => Promise<string[]> {
+  const frames: string[] = [];
+  const bodies: Promise<string>[] = [];
+  page.on("websocket", (ws) => {
+    if (isRealtimeUrl(ws.url())) {
+      ws.on("framereceived", (frame) => frames.push(String(frame.payload)));
+    }
+  });
+  page.on("response", (response) => {
+    if (isRealtimeUrl(response.url()) && response.request().method() === "GET") {
+      bodies.push(response.text().catch(() => ""));
+    }
+  });
+  return async () => [...frames, ...(await Promise.all(bodies))];
+}
+
+/**
+ * Recusa a conexão do tempo real nas próximas aberturas da página, para os cenários de antes da F05
+ * em que nenhum evento pode confirmar a Mensagem, como o envio cuja resposta se perdeu.
+ */
+export async function blockRealtime(page: Page): Promise<void> {
+  await page.route((url) => isRealtimeUrl(url.href), (route) => route.abort());
+  await page.routeWebSocket((url) => isRealtimeUrl(url.href), (ws) => ws.close());
 }

@@ -1,0 +1,60 @@
+import { INestApplication } from '@nestjs/common';
+import type { ChatEvent, EventName } from 'chat-events';
+import { io, Socket } from 'socket.io-client';
+import { sessionCookie } from './auth-routes.js';
+import { TEST_WEB_ORIGIN } from './test-web-origin.js';
+
+/** Quanto `connectSocket` e `nextEvent` esperam antes de falhar. */
+const WAIT_MS = 2_000;
+
+/** O nome em que todo evento do protocolo chega. */
+const EVENT_NAME: EventName = 'event';
+
+export interface ConnectOptions {
+  /** O cabeçalho `Origin` do handshake; o padrão é o `WEB_ORIGIN` dos testes. */
+  origin?: string;
+}
+
+/**
+ * Abre um socket na aplicação com o cookie de sessão do `token` (sem cookie quando `null`) e
+ * resolve quando a API aceita a conexão. Rejeita com o erro do handshake quando ela recusa. Quem
+ * chama fecha o socket no fim do teste.
+ */
+export async function connectSocket(
+  app: INestApplication,
+  token: string | null,
+  options: ConnectOptions = {},
+): Promise<Socket> {
+  const headers: Record<string, string> = { origin: options.origin ?? TEST_WEB_ORIGIN };
+  if (token !== null) {
+    headers.cookie = sessionCookie(token);
+  }
+  const socket = io(await app.getUrl(), {
+    transports: ['websocket'],
+    extraHeaders: headers,
+    reconnection: false,
+    timeout: WAIT_MS,
+  });
+  return new Promise((resolve, reject) => {
+    socket.once('connect', () => resolve(socket));
+    socket.once('connect_error', (error) => {
+      socket.close();
+      reject(error);
+    });
+  });
+}
+
+/** O próximo evento do protocolo que chega no socket; falha se nada chega no prazo. */
+export function nextEvent(socket: Socket): Promise<ChatEvent> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(EVENT_NAME, onEvent);
+      reject(new Error(`nenhum evento chegou em ${WAIT_MS} ms`));
+    }, WAIT_MS);
+    function onEvent(event: ChatEvent) {
+      clearTimeout(timer);
+      resolve(event);
+    }
+    socket.once(EVENT_NAME, onEvent);
+  });
+}

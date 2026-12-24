@@ -1,6 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { ConfigType } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
+import { realtimeConfig } from './config/realtime.config.js';
+import { RealtimeIoAdapter } from './realtime/realtime-io.adapter.js';
 
 /**
  * `tamanho do corpo da requisição` (LLD, "Valores e configuração"): cobre uma Mensagem no `tamanho
@@ -16,5 +19,7 @@ const REQUEST_BODY_LIMIT = '256kb';
 export function configureApp(app: INestApplication): void {
   app.useLogger(app.get(Logger));
   (app as NestExpressApplication).useBodyParser('json', { limit: REQUEST_BODY_LIMIT });
+  const { webOrigin } = app.get<ConfigType<typeof realtimeConfig>>(realtimeConfig.KEY);
+  app.useWebSocketAdapter(new RealtimeIoAdapter(app, webOrigin));
   app.enableShutdownHooks();
 }

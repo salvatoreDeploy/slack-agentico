@@ -1,0 +1,109 @@
+// Os eventos do WebSocket do Full Cycle Chat, escritos à mão (docs/lld.md, "Estrutura do código").
+// Este arquivo é o dono do contrato do WebSocket (LLD, "Onde mora cada fato"); a forma dos dados é a
+// das respostas REST da API do chat (spec da F05, "Eventos").
+
+/** Uma Pessoa como as respostas a mostram. */
+export interface PersonSummary {
+  id: string;
+  name: string;
+  username: string;
+}
+
+/** A Mensagem, como em `GET /v1/conversations/:id/messages`. */
+export interface MessageItem {
+  id: string;
+  conversation_id: string;
+  kind: "text";
+  client_message_id: string;
+  author: PersonSummary;
+  body: string;
+  created_at: string;
+}
+
+/** O Aviso no histórico de um Convite, como em `GET /v1/conversations/:id/messages`. */
+export interface InviteNoticeItem {
+  id: string;
+  conversation_id: string;
+  kind: "invite";
+  created_at: string;
+  actor: PersonSummary | null;
+  invitees: (PersonSummary | null)[];
+}
+
+/** Um item do Histórico, pelo `kind`. */
+export type HistoryItem = MessageItem | InviteNoticeItem;
+
+/** Um Canal, como em `GET /v1/channels`. */
+export interface ChannelSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  type: "public_channel" | "private_channel";
+}
+
+/** Uma Conversa direta, como em `GET /v1/direct-conversations`. */
+export interface DirectConversationSummary {
+  id: string;
+  is_self: boolean;
+  counterpart: PersonSummary | null;
+}
+
+/**
+ * Todo evento chega no nome `event`. Nos duráveis, o `id` é `<ms>-<seq>`, o identificador nos
+ * eventos de reconexão; nos efêmeros, `null`.
+ */
+export interface EventEnvelope<TType extends string, TData, TId extends string | null = string> {
+  id: TId;
+  type: TType;
+  data: TData;
+}
+
+/** O nome em que todo evento chega ao cliente. */
+export type EventName = "event";
+
+/** Mensagem gravada agora, ou Convite com Pessoa nova: aos Participantes da Conversa. */
+export type HistoryItemAddedEvent = EventEnvelope<
+  "history.item_added",
+  { conversation_id: string; item: HistoryItem }
+>;
+
+/** A Conversa passa a aparecer na barra lateral de quem recebe. */
+export type ConversationAddedEvent = EventEnvelope<
+  "conversation.added",
+  { conversation: ChannelSummary | DirectConversationSummary }
+>;
+
+/** Convite com Pessoa nova: a contagem de Participantes do Canal privado. */
+export type ParticipantCountChangedEvent = EventEnvelope<
+  "conversation.participant_count_changed",
+  { conversation_id: string; participant_count: number }
+>;
+
+/** Efêmero: a Pessoa está escrevendo na Conversa. */
+export type TypingStartedEvent = EventEnvelope<
+  "typing.started",
+  { conversation_id: string; person: { id: string; name: string } },
+  null
+>;
+
+/** Efêmero: a Pessoa parou de escrever, ou a conexão que escrevia caiu. */
+export type TypingStoppedEvent = EventEnvelope<
+  "typing.stopped",
+  { conversation_id: string; person_id: string },
+  null
+>;
+
+/** Efêmero: a Sessão acabou; a conexão é fechada em seguida. */
+export type SessionEndedEvent = EventEnvelope<"session.ended", Record<string, never>, null>;
+
+/** Os eventos duráveis, que têm identificador. */
+export type DurableEvent = HistoryItemAddedEvent | ConversationAddedEvent | ParticipantCountChangedEvent;
+
+/** Os eventos efêmeros, sem identificador. */
+export type EphemeralEvent = TypingStartedEvent | TypingStoppedEvent | SessionEndedEvent;
+
+/** Todo evento do servidor para o cliente. */
+export type ChatEvent = DurableEvent | EphemeralEvent;
+
+/** Compara dois identificadores `<ms>-<seq>` pela ordem de geração: negativo, zero ou positivo. */
+export declare function compareEventIds(a: string, b: string): number;
