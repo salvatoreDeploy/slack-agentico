@@ -1,11 +1,14 @@
 import { INestApplication } from '@nestjs/common';
-import type { ChatEvent } from 'chat-events';
+import type { ChatEvent, EventName } from 'chat-events';
 import { io, Socket } from 'socket.io-client';
 import { sessionCookie } from './auth-routes.js';
 import { TEST_WEB_ORIGIN } from './test-web-origin.js';
 
 /** Quanto `connectSocket` e `nextEvent` esperam antes de falhar. */
 const WAIT_MS = 2_000;
+
+/** O nome em que todo evento do protocolo chega. */
+const EVENT_NAME: EventName = 'event';
 
 export interface ConnectOptions {
   /** O cabeçalho `Origin` do handshake; o padrão é o `WEB_ORIGIN` dos testes. */
@@ -45,13 +48,13 @@ export async function connectSocket(
 export function nextEvent(socket: Socket): Promise<ChatEvent> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      socket.off('event', onEvent);
+      socket.off(EVENT_NAME, onEvent);
       reject(new Error(`nenhum evento chegou em ${WAIT_MS} ms`));
     }, WAIT_MS);
     function onEvent(event: ChatEvent) {
       clearTimeout(timer);
       resolve(event);
     }
-    socket.once('event', onEvent);
+    socket.once(EVENT_NAME, onEvent);
   });
 }

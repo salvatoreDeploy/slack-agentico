@@ -1,11 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { parseCookie } from 'cookie';
 import type { Request } from 'express';
 import { Person } from '../people/person.entity.js';
 import { IS_PUBLIC } from './public.decorator.js';
-import { SESSION_COOKIE } from './session-rules.js';
-import { UnauthenticatedError } from './sessions.errors.js';
 import { SessionsService } from './sessions.service.js';
 
 /** A requisição depois do guard, com a Pessoa e o id da Sessão. */
@@ -34,11 +31,7 @@ export class SessionGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token = parseCookie(request.headers.cookie ?? '')[SESSION_COOKIE];
-    if (!token) {
-      throw new UnauthenticatedError();
-    }
-    const { sessionId, person } = await this.sessions.authenticate(token);
+    const { sessionId, person } = await this.sessions.authenticateCookie(request.headers.cookie);
     request.person = person;
     request.sessionId = sessionId;
     return true;

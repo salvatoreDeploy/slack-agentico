@@ -1,16 +1,15 @@
 import { Inject } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway } from '@nestjs/websockets';
-import { parseCookie } from 'cookie';
 import { ClsService } from 'nestjs-cls';
 import type { ExtendedError, Server, Socket } from 'socket.io';
 import { realtimeConfig } from '../config/realtime.config.js';
 import { EventsService, personRoom, sessionRoom } from '../events/events.service.js';
 import { Person } from '../people/person.entity.js';
-import { SESSION_COOKIE } from '../sessions/session-rules.js';
+import { UnauthenticatedError } from '../sessions/sessions.errors.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 
-/** O erro do handshake recusado, igual em todos os casos (LLD, "Tempo real"). */
+/** A mensagem do handshake recusado, igual em todos os casos (LLD, "Tempo real"). */
 const UNAUTHENTICATED = 'unauthenticated';
 
 /** O que o handshake guarda no socket aceito. */
@@ -52,13 +51,9 @@ export class RealtimeGateway implements OnGatewayInit<Server>, OnGatewayConnecti
   private async authenticate(socket: RealtimeSocket): Promise<void> {
     const { origin, cookie } = socket.handshake.headers;
     if (origin !== this.config.webOrigin) {
-      throw new Error(UNAUTHENTICATED);
+      throw new UnauthenticatedError();
     }
-    const token = parseCookie(cookie ?? '')[SESSION_COOKIE];
-    if (!token) {
-      throw new Error(UNAUTHENTICATED);
-    }
-    const { person, sessionId } = await this.cls.run(() => this.sessions.authenticate(token));
+    const { person, sessionId } = await this.cls.run(() => this.sessions.authenticateCookie(cookie));
     socket.data.person = person;
     socket.data.sessionId = sessionId;
   }

@@ -1,5 +1,6 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
+import { parseCookie } from 'cookie';
 import { v7 as uuidv7 } from 'uuid';
 import { normalizeEmail } from '../people/people-rules.js';
 import { PasswordHasher } from '../people/password-hasher.js';
@@ -8,6 +9,7 @@ import { Person } from '../people/person.entity.js';
 import {
   hashSessionToken,
   newSessionToken,
+  SESSION_COOKIE,
   SESSION_DURATION_MS,
   SESSION_RENEWAL_INTERVAL_MS,
 } from './session-rules.js';
@@ -71,6 +73,18 @@ export class SessionsService {
     session.expiresAt = new Date(now.getTime() + SESSION_DURATION_MS);
     await this.sessions.insert(session);
     return { token, person };
+  }
+
+  /**
+   * A Sessão do cookie de sessão do cabeçalho `Cookie`, o mesmo nas rotas e no handshake do
+   * WebSocket (LLD, "Interfaces"). Sem o cookie, responde como o token desconhecido.
+   */
+  async authenticateCookie(cookieHeader: string | undefined): Promise<AuthenticatedSession> {
+    const token = parseCookie(cookieHeader ?? '')[SESSION_COOKIE];
+    if (!token) {
+      throw new UnauthenticatedError();
+    }
+    return this.authenticate(token);
   }
 
   /**

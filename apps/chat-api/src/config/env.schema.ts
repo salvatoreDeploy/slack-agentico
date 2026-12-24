@@ -16,7 +16,11 @@ export type Env = z.infer<typeof envSchema>;
  * nome dela na mensagem (LLD, "Configuração").
  */
 export function validateEnv(env: Record<string, unknown>): Env {
-  const result = envSchema.safeParse(env);
+  return validate(envSchema, env);
+}
+
+function validate<TSchema extends z.ZodType>(schema: TSchema, env: Record<string, unknown>): z.infer<TSchema> {
+  const result = schema.safeParse(env);
   if (result.success) {
     return result.data;
   }
@@ -32,4 +36,12 @@ let loaded: Env | undefined;
 export function loadEnv(): Env {
   loaded ??= validateEnv(process.env);
   return loaded;
+}
+
+/**
+ * Só o `DATABASE_URL`, validado, para o CLI das migrações: ele não sobe a aplicação, e não precisa
+ * das variáveis dela.
+ */
+export function loadDatabaseUrl(): string {
+  return validate(envSchema.pick({ DATABASE_URL: true }), process.env).DATABASE_URL;
 }

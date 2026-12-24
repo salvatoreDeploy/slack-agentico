@@ -2,11 +2,11 @@ import { INestApplication } from '@nestjs/common';
 import type { ChatEvent, HistoryItemAddedEvent } from 'chat-events';
 import { randomUUID } from 'node:crypto';
 import { Socket } from 'socket.io-client';
-import request from 'supertest';
 import { App } from 'supertest/types.js';
-import { createPerson, login, sessionCookie, TestPerson } from './support/auth-routes.js';
+import { createPerson, login, TestPerson } from './support/auth-routes.js';
 import { insertChannel, insertDirectConversation } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
+import { sendMessage } from './support/message-routes.js';
 import { connectSocket, nextEvent } from './support/realtime-client.js';
 import { closeTestDatabase } from './support/test-database.js';
 
@@ -42,11 +42,8 @@ describe('history.item_added no envio da Mensagem (e2e)', () => {
     return socket;
   }
 
-  function send(token: string, conversationId: string, body: string, clientMessageId: string = randomUUID()) {
-    return request(app.getHttpServer())
-      .post(`/v1/conversations/${conversationId}/messages`)
-      .set('Cookie', sessionCookie(token))
-      .send({ client_message_id: clientMessageId, body });
+  function send(token: string, conversationId: string, body: string, clientMessageId?: string) {
+    return sendMessage(app, token, conversationId, body, clientMessageId);
   }
 
   function itemAdded(event: ChatEvent): HistoryItemAddedEvent {

@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import pg from 'pg';
 import { TEST_DATABASE_NAME, testDatabaseUrl } from './test-database-url.js';
-import { TEST_WEB_ORIGIN } from './test-web-origin.js';
 
 const UNDEFINED_DATABASE = '3D000';
 
@@ -41,7 +40,7 @@ async function resetSchema(url: string): Promise<void> {
 function runMigrations(url: string): void {
   try {
     execFileSync('pnpm', ['migration:run'], {
-      env: { ...process.env, DATABASE_URL: url, WEB_ORIGIN: TEST_WEB_ORIGIN },
+      env: { ...process.env, DATABASE_URL: url },
       encoding: 'utf8',
       stdio: 'pipe',
     });
