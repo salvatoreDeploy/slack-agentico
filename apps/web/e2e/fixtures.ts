@@ -710,14 +710,18 @@ function isRealtimeUrl(url: string): boolean {
   return url.includes("/socket.io/");
 }
 
+/** O pacote do Engine.IO com que o cliente troca o polling pelo WebSocket. */
+const UPGRADE_PACKET = "5";
+
 /**
  * Espera o tempo real da página ficar pronto: o WebSocket do Socket.IO aberto, depois do handshake,
- * com o primeiro quadro recebido. Chame antes de abrir a página, para não perder a conexão, e espere
- * antes de enviar, para o evento não chegar antes de a página estar nas salas.
+ * e o upgrade concluído. Antes do pacote de upgrade, os eventos ainda chegam pelo polling, fora dos
+ * quadros do WebSocket. Chame antes de abrir a página, para não perder a conexão, e espere antes de
+ * enviar, para o evento não chegar antes de a página estar nas salas.
  */
 export async function realtimeOf(page: Page): Promise<WebSocket> {
   const socket = await page.waitForEvent("websocket", (ws) => isRealtimeUrl(ws.url()));
-  await socket.waitForEvent("framereceived");
+  await socket.waitForEvent("framesent", { predicate: (frame) => frame.payload === UPGRADE_PACKET });
   return socket;
 }
 
