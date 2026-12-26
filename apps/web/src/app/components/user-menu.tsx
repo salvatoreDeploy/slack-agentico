@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
+import { useRealtime } from "./realtime-provider";
 
 interface UserMenuProps {
   person: Pick<Person, "id" | "name">;
@@ -27,6 +28,7 @@ interface UserMenuProps {
  */
 export function UserMenu({ person }: UserMenuProps) {
   const [isSigningOut, startSignOut] = useTransition();
+  const realtime = useRealtime();
   const [isChangingPassword, setChangingPassword] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // O menu devolve o foco ao avatar ao fechar; quando ele fecha para abrir o diálogo, isso tiraria
@@ -72,7 +74,15 @@ export function UserMenu({ person }: UserMenuProps) {
             <KeyRound className="size-4" aria-hidden />
             Trocar senha
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={isSigningOut} onSelect={() => startSignOut(() => signOut())}>
+          <DropdownMenuItem
+            disabled={isSigningOut}
+            onSelect={() => {
+              // A conexão desta aba fecha antes de sair: o `session.ended` da própria saída a
+              // levaria a Entrar com o `voltar`, no lugar de Entrar sem ele.
+              realtime.close();
+              startSignOut(() => signOut());
+            }}
+          >
             <LogOut className="size-4" aria-hidden />
             Sair do Full Cycle
           </DropdownMenuItem>

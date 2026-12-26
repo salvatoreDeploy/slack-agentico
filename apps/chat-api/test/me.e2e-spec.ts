@@ -3,7 +3,8 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { ageSessions, createPerson, login, sessionCookie } from './support/auth-routes.js';
 import { createTestApp } from './support/create-test-app.js';
-import { closeTestDatabase, queryTestDatabase } from './support/test-database.js';
+import { findSessionTimes } from './support/session-rows.js';
+import { closeTestDatabase } from './support/test-database.js';
 
 describe('GET /v1/me (e2e)', () => {
   let app: INestApplication<App>;
@@ -60,7 +61,7 @@ describe('GET /v1/me (e2e)', () => {
       .set('Cookie', sessionCookie(token));
 
     expect(response.status).toBe(200);
-    const [session] = await findSessions(person.id);
+    const [session] = await findSessionTimes(person.id);
     expect(Date.now() - session.last_used_at.getTime()).toBeLessThan(5_000);
     expect(session.expires_at.getTime() - session.last_used_at.getTime()).toBe(THIRTY_DAYS_MS);
   });
@@ -69,14 +70,14 @@ describe('GET /v1/me (e2e)', () => {
     const person = await createPerson(app);
     const token = await login(app, person);
     await ageSessions(person, 23 * HOUR_MS);
-    const [before] = await findSessions(person.id);
+    const [before] = await findSessionTimes(person.id);
 
     const response = await request(app.getHttpServer())
       .get('/v1/me')
       .set('Cookie', sessionCookie(token));
 
     expect(response.status).toBe(200);
-    expect(await findSessions(person.id)).toEqual([before]);
+    expect(await findSessionTimes(person.id)).toEqual([before]);
   });
 
   it('responde 401 e apaga a Sessão sem uso pela duração da sessão', async () => {
@@ -90,21 +91,9 @@ describe('GET /v1/me (e2e)', () => {
 
     expect(response.status).toBe(401);
     expect(response.body).toMatchObject({ code: 'unauthenticated' });
-    expect(await findSessions(person.id)).toHaveLength(0);
+    expect(await findSessionTimes(person.id)).toHaveLength(0);
   });
 });
 
 const HOUR_MS = 60 * 60 * 1000;
 const THIRTY_DAYS_MS = 30 * 24 * HOUR_MS;
-
-interface SessionRow {
-  last_used_at: Date;
-  expires_at: Date;
-}
-
-function findSessions(personId: string): Promise<SessionRow[]> {
-  return queryTestDatabase<SessionRow>(
-    'SELECT last_used_at, expires_at FROM sessions WHERE person_id = $1',
-    [personId],
-  );
-}

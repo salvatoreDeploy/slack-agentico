@@ -58,3 +58,25 @@ export function nextEvent(socket: Socket): Promise<ChatEvent> {
     socket.once(EVENT_NAME, onEvent);
   });
 }
+
+/**
+ * Espera o servidor desconectar o socket (motivo `io server disconnect`); falha se nada acontece no
+ * prazo ou se a desconexão tem outro motivo. Chame antes do Act, para não perder a desconexão.
+ */
+export function serverDisconnect(socket: Socket): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off('disconnect', onDisconnect);
+      reject(new Error(`o servidor não desconectou em ${WAIT_MS} ms`));
+    }, WAIT_MS);
+    function onDisconnect(reason: string) {
+      clearTimeout(timer);
+      if (reason === 'io server disconnect') {
+        resolve();
+      } else {
+        reject(new Error(`desconectou por outro motivo: ${reason}`));
+      }
+    }
+    socket.once('disconnect', onDisconnect);
+  });
+}

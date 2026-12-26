@@ -24,3 +24,13 @@ export async function findSessionIds(personId: string): Promise<string[]> {
   );
   return rows.map((row) => row.id);
 }
+
+export interface SessionTimes {
+  last_used_at: Date;
+  expires_at: Date;
+}
+
+/** O último uso e a validade de cada Sessão da Pessoa no banco. */
+export function findSessionTimes(personId: string): Promise<SessionTimes[]> {
+  return queryTestDatabase<SessionTimes>('SELECT last_used_at, expires_at FROM sessions WHERE person_id = $1', [personId]);
+}

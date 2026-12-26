@@ -61,6 +61,13 @@ export interface EventEnvelope<TType extends string, TData, TId extends string |
 /** O nome em que todo evento chega ao cliente. */
 export type EventName = "event";
 
+/**
+ * A mensagem do handshake recusado: `unauthenticated` só para a Sessão inválida, que o cliente leva
+ * a Entrar; `connection_refused` para a origem errada e o erro inesperado, que o cliente não trata
+ * como fim da Sessão.
+ */
+export type ConnectionRefusal = "unauthenticated" | "connection_refused";
+
 /** Mensagem gravada agora, ou Convite com Pessoa nova: aos Participantes da Conversa. */
 export type HistoryItemAddedEvent = EventEnvelope<
   "history.item_added",

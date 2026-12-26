@@ -1,6 +1,6 @@
-# LLD — Full Cycle Chat
+| existe: o handshake, as salas e a conferência; o `sync` e o Aviso de digitando são `planejada` || existe: gera o identificador, emite pelo WebSocket e encerra a conexão de uma Sessão; a gravação e a leitura dos eventos de reconexão são `planejada` |existe |# LLD — Full Cycle Chat
 
-2026-12-24 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-26 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -151,9 +151,12 @@ novas tentativas e idempotência").
   diferente do host. Com o `SameSite=Lax`, isso dispensa token CSRF. O REST da API do chat não fica
   exposto ao navegador (HLD, seção 5). A conferência de origem do WebSocket fica na API do chat
   (HLD 6.1), no handshake, contra a `WEB_ORIGIN`. A origem tem de ser igual, como texto, à
-  `WEB_ORIGIN`, por isso o schema a exige sem caminho nem barra no fim. A conexão recusada recebe
-  `unauthenticated`, igual em todos os casos; um erro que não é de Sessão, como o banco fora do ar,
-  fica no log.
+  `WEB_ORIGIN`, por isso o schema a exige sem caminho nem barra no fim. A conexão recusada por
+  Sessão inválida (sem cookie, desconhecida ou vencida) recebe `unauthenticated`, sem distinguir os
+  casos. A origem errada e um erro que não é de Sessão, como o banco fora do ar, recebem
+  `connection_refused`, e o erro inesperado fica no log: a web leva o `unauthenticated` a Entrar
+  ("Sessão no cliente"), e o mesmo com a Sessão válida faria a página voltar e ser recusada de novo,
+  sem fim. A origem é conferida antes da Sessão, então quem vem de outra origem não sabe nada dela.
 - **Identificador de sessão:** token de 32 bytes aleatórios em base64url, entregue só na resposta
   do login. O Banco do chat guarda apenas o SHA-256 dele, para quem lê o banco não conseguir se
   passar por ninguém.
@@ -446,7 +449,7 @@ terminaria cedo.
    agora e `expires_at` = agora + `duração da sessão`. Assim, a renovação grava no máximo uma vez
    por intervalo, e o vencimento erra em no máximo um intervalo.
 4. O handshake do WebSocket passa pela mesma validação, com a renovação. Receber eventos, emitir o
-   Aviso de digitando e a "Conferência das Sessões conectadas" não renovam a Sessão (planejada).
+   Aviso de digitando e a "Conferência das Sessões conectadas" não renovam a Sessão.
 
 **Sair, trocar a senha e revogar**
 
@@ -459,7 +462,7 @@ terminaria cedo.
   continua.
 - **No comando de contas**, `reset-password` troca a senha e apaga todas as Sessões da Pessoa, e
   `revoke-sessions` apaga todas. A Sessão revogada é recusada na próxima requisição.
-- **Conexões de tempo real** (planejada): sair e trocar a senha encerram na hora as conexões das
+- **Conexões de tempo real:** sair e trocar a senha encerram na hora as conexões das
   Sessões apagadas, com o evento `session.ended`. A revogação pelo comando de contas, o vencimento
   e a Pessoa apagada as encerram na próxima "Conferência das Sessões conectadas", porque acontecem
   fora de uma requisição à API.
@@ -546,9 +549,10 @@ aparecer no endereço.
   apaga o cookie e manda para "Entrar". Antes de apagar, ele confere a Sessão de novo: se ela ainda
   vale, ou se a API do chat não responde, só volta ao `voltar`, para um link de outro site não
   tirar ninguém do chat.
-- Um 401 no WebSocket fecha a conexão e manda para "Entrar". Alteração `planejada` (spec da F05,
-  "Fim da Sessão"): a conexão recusada com `unauthenticated` e o evento `session.ended` levam a
-  `/api/sessao/expirada?voltar=<página atual>`.
+- A conexão do tempo real recusada com `unauthenticated` e o evento `session.ended` levam a
+  `/api/sessao/expirada?voltar=<página atual>`, por navegação completa (spec da F05, "Fim da
+  Sessão"). Na aba que sai, o menu fecha a conexão antes da ação Sair, que já leva a Entrar: o
+  `session.ended` que chegasse no meio dela a levaria a Entrar com o `voltar` da página.
 - Sair apaga o cookie mesmo quando a API do chat falha por rede ou com um 5xx. A Sessão fica no
   banco até vencer ou ser revogada.
 - As páginas com Sessão são dinâmicas, porque leem o cookie, e não ficam em cache. Voltar pelo

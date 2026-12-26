@@ -105,7 +105,7 @@ async function resetPassword(
       await app.get(PeopleService).setPassword(person.id, password);
       return app.get(SessionsService).revokeAll(person.id);
     });
-    io.log(`Senha redefinida; Sessões revogadas: ${revoked}.`);
+    io.log(`Senha redefinida; Sessões revogadas: ${revoked.length}.`);
     return 0;
   } catch (error) {
     if (error instanceof DomainError) {
@@ -122,7 +122,7 @@ async function revokeSessions(
   io: AccountsCommandIo,
 ): Promise<number> {
   const revoked = await app.get(SessionsService).revokeAll(person.id);
-  io.log(`Sessões revogadas: ${revoked}.`);
+  io.log(`Sessões revogadas: ${revoked.length}.`);
   return 0;
 }
 

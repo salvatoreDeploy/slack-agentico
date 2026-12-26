@@ -36,27 +36,27 @@ describe('SessionsService', () => {
     return person.id;
   }
 
-  it('apaga todas as Sessões da Pessoa e diz quantas eram', async () => {
+  it('apaga todas as Sessões da Pessoa e devolve os ids delas', async () => {
     const personId = await createPersonId();
     const otherId = await createPersonId();
-    await Promise.all([insertSession(personId), insertSession(personId), insertSession(personId)]);
+    const sessions = await Promise.all([insertSession(personId), insertSession(personId), insertSession(personId)]);
     const otherSession = await insertSession(otherId);
 
     const revoked = await run(() => app.get(SessionsService).revokeAll(personId));
 
-    expect(revoked).toBe(3);
+    expect(revoked.toSorted()).toEqual(sessions.toSorted());
     expect(await findSessionIds(personId)).toEqual([]);
     expect(await findSessionIds(otherId)).toEqual([otherSession]);
   });
 
-  it('apaga todas exceto a indicada', async () => {
+  it('apaga todas exceto a indicada e devolve os ids das apagadas', async () => {
     const personId = await createPersonId();
     const kept = await insertSession(personId);
-    await Promise.all([insertSession(personId), insertSession(personId)]);
+    const others = await Promise.all([insertSession(personId), insertSession(personId)]);
 
     const revoked = await run(() => app.get(SessionsService).revokeAll(personId, { except: kept }));
 
-    expect(revoked).toBe(2);
+    expect(revoked.toSorted()).toEqual(others.toSorted());
     expect(await findSessionIds(personId)).toEqual([kept]);
   });
 });

@@ -37,6 +37,8 @@ edit ou lendo o arquivo
 
 **No WebSocket,** o teste conecta pelo cliente do Socket.IO, com os atalhos de `test/support/realtime-client.ts`: `connectSocket` (o Act de um teste de handshake) e `nextEvent`, que espera o próximo evento com prazo. O Act de um teste de evento é a requisição HTTP que o publica. A ausência de um evento é provada por um evento seguinte que chega antes dele, e nunca por uma espera fixa. Cada socket aberto é fechado no fim do teste.
 
+**Processo de segundo plano,** como a conferência das Sessões conectadas: o Act chama o método público dele pela aplicação (`app.get(RealtimeGateway).checkConnectedSessions()`), sem esperar o intervalo do disparo.
+
 
 ## Preparar e desfazer com hooks
 

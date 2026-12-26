@@ -9,7 +9,6 @@ import { closeTestDatabase } from './support/test-database.js';
 
 interface Handshake {
   token: string | null;
-  origin?: string;
 }
 
 describe('Handshake do WebSocket (e2e)', () => {
@@ -59,20 +58,22 @@ describe('Handshake do WebSocket (e2e)', () => {
         return { token };
       },
     ],
-    [
-      'com a origem errada',
-      async () => {
-        const person = await createPerson(app);
-        return { token: await login(app, person), origin: 'http://outra-origem.test' };
-      },
-    ],
   ];
 
   it.each(refusals)('recusa com unauthenticated %s', async (_case, arrange) => {
-    const { token, origin } = await arrange();
+    const { token } = await arrange();
 
-    const connecting = connectSocket(app, token, { origin });
+    const connecting = connectSocket(app, token);
 
     await expect(connecting).rejects.toThrow('unauthenticated');
+  });
+
+  it('recusa com connection_refused a origem errada, mesmo com a Sessão válida', async () => {
+    const person = await createPerson(app);
+    const token = await login(app, person);
+
+    const connecting = connectSocket(app, token, { origin: 'http://outra-origem.test' });
+
+    await expect(connecting).rejects.toThrow('connection_refused');
   });
 });
