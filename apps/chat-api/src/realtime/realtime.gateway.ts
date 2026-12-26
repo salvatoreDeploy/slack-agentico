@@ -1,17 +1,26 @@
 import { Inject, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { OnGatewayConnection, OnGatewayInit, WebSocketGateway } from '@nestjs/websockets';
+import {
+  OnGatewayConnection,
+  OnGatewayInit,
+  WebSocketGateway,
+} from '@nestjs/websockets';
 import { ClsService } from 'nestjs-cls';
+import type { ConnectionRefusal } from 'chat-events';
 import type { ExtendedError, Server, Socket } from 'socket.io';
 import { realtimeConfig } from '../config/realtime.config.js';
-import { EventsService, personRoom, sessionRoom } from '../events/events.service.js';
+import {
+  EventsService,
+  personRoom,
+  sessionRoom,
+} from '../events/events.service.js';
 import { Person } from '../people/person.entity.js';
 import { UnauthenticatedError } from '../sessions/sessions.errors.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { SESSION_CHECK_INTERVAL_MS } from './realtime-rules.js';
 
 /** A mensagem do handshake recusado, igual em todos os casos (LLD, "Tempo real"). */
-const UNAUTHENTICATED = 'unauthenticated';
+const UNAUTHENTICATED: ConnectionRefusal = 'unauthenticated';
 
 /** O que o handshake guarda no socket aceito. */
 interface SocketData {
@@ -30,36 +39,48 @@ type RealtimeSocket = Socket<object, object, object, SocketData>;
  */
 @WebSocketGateway()
 export class RealtimeGateway
-  implements OnGatewayInit<Server>, OnGatewayConnection<RealtimeSocket>, OnModuleDestroy
+  implements
+    OnGatewayInit<Server>,
+    OnGatewayConnection<RealtimeSocket>,
+    OnModuleDestroy
 {
   private readonly logger = new Logger(RealtimeGateway.name);
   private server: Server | null = null;
   private checkTimer: NodeJS.Timeout | undefined;
 
   constructor(
-    @Inject(realtimeConfig.KEY) private readonly config: ConfigType<typeof realtimeConfig>,
+    @Inject(realtimeConfig.KEY)
+    private readonly config: ConfigType<typeof realtimeConfig>,
     private readonly sessions: SessionsService,
     private readonly events: EventsService,
     private readonly cls: ClsService,
   ) {}
 
   afterInit(server: Server): void {
-    server.use((socket: RealtimeSocket, next: (error?: ExtendedError) => void) => {
-      this.authenticate(socket).then(
-        () => next(),
-        (error: unknown) => {
-          // Recusa igual em todos os casos, mas um erro que não é de Sessão, como o banco fora do ar,
-          // fica no log.
-          if (!(error instanceof UnauthenticatedError)) {
-            this.logger.error('Handshake do WebSocket recusado por um erro inesperado.', error instanceof Error ? error.stack : undefined);
-          }
-          next(new Error(UNAUTHENTICATED));
-        },
-      );
-    });
+    server.use(
+      (socket: RealtimeSocket, next: (error?: ExtendedError) => void) => {
+        this.authenticate(socket).then(
+          () => next(),
+          (error: unknown) => {
+            // Recusa igual em todos os casos, mas um erro que não é de Sessão, como o banco fora do ar,
+            // fica no log.
+            if (!(error instanceof UnauthenticatedError)) {
+              this.logger.error(
+                'Handshake do WebSocket recusado por um erro inesperado.',
+                error instanceof Error ? error.stack : undefined,
+              );
+            }
+            next(new Error(UNAUTHENTICATED));
+          },
+        );
+      },
+    );
     this.events.attach(server);
     this.server = server;
-    this.checkTimer = setInterval(() => void this.checkConnectedSessions(), SESSION_CHECK_INTERVAL_MS);
+    this.checkTimer = setInterval(
+      () => void this.checkConnectedSessions(),
+      SESSION_CHECK_INTERVAL_MS,
+    );
     this.checkTimer.unref();
   }
 
@@ -68,7 +89,10 @@ export class RealtimeGateway
   }
 
   async handleConnection(socket: RealtimeSocket): Promise<void> {
-    await socket.join([personRoom(socket.data.person.id), sessionRoom(socket.data.sessionId)]);
+    await socket.join([
+      personRoom(socket.data.person.id),
+      sessionRoom(socket.data.sessionId),
+    ]);
   }
 
   /**
@@ -80,21 +104,25 @@ export class RealtimeGateway
     if (!this.server) {
       return;
     }
-    const connected = new Set<string>();
-    for (const socket of this.server.sockets.sockets.values()) {
-      const { sessionId } = (socket as RealtimeSocket).data;
-      if (sessionId) {
-        connected.add(sessionId);
-      }
-    }
-    if (connected.size === 0) {
+    const sockets = [
+      ...this.server.sockets.sockets.values(),
+    ] as RealtimeSocket[];
+    const connected = [
+      ...new Set(sockets.map((socket) => socket.data.sessionId)),
+    ];
+    if (connected.length === 0) {
       return;
     }
     try {
-      const valid = new Set(await this.cls.run(() => this.sessions.findValidSessionIds([...connected])));
-      this.events.endSessions([...connected].filter((id) => !valid.has(id)));
+      const valid = new Set(
+        await this.cls.run(() => this.sessions.findValidSessionIds(connected)),
+      );
+      this.events.endSessions(connected.filter((id) => !valid.has(id)));
     } catch (error) {
-      this.logger.error('A conferência das Sessões conectadas falhou.', error instanceof Error ? error.stack : undefined);
+      this.logger.error(
+        'A conferência das Sessões conectadas falhou.',
+        error instanceof Error ? error.stack : undefined,
+      );
     }
   }
 
@@ -103,7 +131,9 @@ export class RealtimeGateway
     if (origin !== this.config.webOrigin) {
       throw new UnauthenticatedError();
     }
-    const { person, sessionId } = await this.cls.run(() => this.sessions.authenticateCookie(cookie));
+    const { person, sessionId } = await this.cls.run(() =>
+      this.sessions.authenticateCookie(cookie),
+    );
     socket.data.person = person;
     socket.data.sessionId = sessionId;
   }

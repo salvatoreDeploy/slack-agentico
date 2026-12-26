@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChatEvent, EventName } from "chat-events";
+import type { ChatEvent, ConnectionRefusal, EventName } from "chat-events";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
 import { useSWRConfig } from "swr";
@@ -12,7 +12,7 @@ import { historyCacheKey } from "../utils/swr-keys";
 const EVENT_NAME: EventName = "event";
 
 /** A mensagem da conexão recusada no handshake, igual em todos os casos. */
-const UNAUTHENTICATED = "unauthenticated";
+const UNAUTHENTICATED: ConnectionRefusal = "unauthenticated";
 
 interface RealtimeActions {
   /** Fecha a conexão desta aba, como antes de sair, para o `session.ended` não levar a Entrar. */
