@@ -2,6 +2,7 @@ import { Transactional } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import { parseCookie } from 'cookie';
 import { v7 as uuidv7 } from 'uuid';
+import { EventsService } from '../events/events.service.js';
 import { normalizeEmail } from '../people/people-rules.js';
 import { PasswordHasher } from '../people/password-hasher.js';
 import { PeopleService } from '../people/people.service.js';
@@ -42,6 +43,7 @@ export class SessionsService {
     private readonly people: PeopleService,
     private readonly passwords: PasswordHasher,
     private readonly attempts: LoginAttemptsService,
+    private readonly events: EventsService,
   ) {}
 
   /**
@@ -107,17 +109,30 @@ export class SessionsService {
     return { sessionId: session.id, person: session.person };
   }
 
-  /** Sair: apaga a Sessão da requisição; as outras Sessões da Pessoa continuam. */
+  /**
+   * Sair: apaga a Sessão da requisição e encerra as conexões dela no tempo real; as outras Sessões
+   * da Pessoa continuam.
+   */
   async logout(sessionId: string): Promise<void> {
     await this.sessions.deleteById(sessionId);
+    this.events.endSessions([sessionId]);
   }
 
   /**
-   * Revoga as Sessões da Pessoa: todas, ou todas menos `except` (a atual, na troca de senha). Diz
-   * quantas apagou. A Sessão revogada é recusada na próxima requisição.
+   * Revoga as Sessões da Pessoa: todas, ou todas menos `except` (a atual, na troca de senha), e
+   * devolve os ids apagados. A Sessão revogada é recusada na próxima requisição; as conexões dela
+   * no tempo real, quem chama encerra depois do commit, ou a conferência das Sessões conectadas.
    */
-  revokeAll(personId: string, options: { except?: string } = {}): Promise<number> {
+  revokeAll(personId: string, options: { except?: string } = {}): Promise<string[]> {
     return this.sessions.deleteByPerson(personId, options.except);
+  }
+
+  /**
+   * Dos ids, os das Sessões que ainda valem, sem renovar, para a conferência das Sessões conectadas
+   * (LLD, "Processos de segundo plano").
+   */
+  findValidSessionIds(ids: readonly string[]): Promise<string[]> {
+    return this.sessions.findValidIds(ids);
   }
 
   /** Apaga as Sessões vencidas e diz quantas eram (LLD, "Processos de segundo plano"). */
@@ -146,12 +161,13 @@ export class SessionsService {
     if (newPassword === currentPassword) {
       throw new PasswordUnchangedError();
     }
-    await this.replacePassword(session, newPassword);
+    const revoked = await this.replacePassword(session, newPassword);
+    this.events.endSessions(revoked);
   }
 
   @Transactional()
-  private async replacePassword(session: AuthenticatedSession, newPassword: string): Promise<void> {
+  private async replacePassword(session: AuthenticatedSession, newPassword: string): Promise<string[]> {
     await this.people.setPassword(session.person.id, newPassword);
-    await this.revokeAll(session.person.id, { except: session.sessionId });
+    return this.revokeAll(session.person.id, { except: session.sessionId });
   }
 }

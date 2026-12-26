@@ -42,12 +42,24 @@ export class SessionsRepository {
     );
   }
 
-  /** Apaga as Sessões da Pessoa, menos a de `exceptId`, se houver, e diz quantas apagou. */
-  async deleteByPerson(personId: string, exceptId?: string): Promise<number> {
-    const result = await this.sessions.delete(
-      exceptId ? { personId, id: Not(exceptId) } : { personId },
+  /** Apaga as Sessões da Pessoa, menos a de `exceptId`, se houver, e devolve os ids apagados. */
+  async deleteByPerson(personId: string, exceptId?: string): Promise<string[]> {
+    const result = await this.sessions
+      .createQueryBuilder()
+      .delete()
+      .where(exceptId ? { personId, id: Not(exceptId) } : { personId })
+      .returning('id')
+      .execute();
+    return (result.raw as { id: string }[]).map((row) => row.id);
+  }
+
+  /** Dos ids, os das Sessões que existem e não venceram, numa leitura só, sem renovar. */
+  async findValidIds(ids: readonly string[]): Promise<string[]> {
+    const rows: { id: string }[] = await this.txHost.tx.query(
+      'SELECT id FROM sessions WHERE id = ANY($1::uuid[]) AND expires_at > now()',
+      [ids],
     );
-    return result.affected ?? 0;
+    return rows.map((row) => row.id);
   }
 
   /** Apaga as Sessões vencidas, pelo índice de `expires_at`, e diz quantas eram. */

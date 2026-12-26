@@ -69,3 +69,28 @@ Steps:
 
 Expected: a outra Pessoa vê a primeira Mensagem, e nada do que chegou à terceira Pessoa, nos quadros
 do WebSocket e nas respostas do polling, traz o texto dela.
+
+## 3. Fim da Sessão
+
+### 3.1 sair-leva-a-outra-aba-a-entrar
+
+**File:** `e2e/05-tempo-real/sair-leva-a-outra-aba-a-entrar.spec.ts`
+
+Steps:
+1. Criar um Canal privado só com a Pessoa e abri-lo em duas páginas do mesmo contexto, esperando o
+   tempo real da outra página.
+2. Sair pelo menu do usuário na primeira página.
+
+Expected: a primeira página vai a Entrar sem `voltar`, e a outra, sem nenhuma ação nela, vai a
+Entrar com o Canal no `voltar`.
+
+### 3.2 conexao-recusada-leva-a-entrar
+
+**File:** `e2e/05-tempo-real/conexao-recusada-leva-a-entrar.spec.ts`
+
+Steps:
+1. Bloquear o tempo real da página e abrir um Canal privado só com a Pessoa.
+2. Apagar as Sessões da Pessoa no banco e desbloquear o tempo real.
+
+Expected: a reconexão é recusada com `unauthenticated`, e a página vai a Entrar com o Canal no
+`voltar`.

@@ -51,6 +51,22 @@ export class EventsService {
     this.emit({ id: null, type, data } as EphemeralEvent, personIds);
   }
 
+  /**
+   * Encerra as Sessões no tempo real: emite o `session.ended` às salas delas e, em seguida,
+   * desconecta as conexões. Sem fechar o transporte à força, o pacote de desconexão vai depois do
+   * evento, na mesma conexão, e o cliente recebe os dois na ordem. Quem chama encerra depois do
+   * commit (ADR 0027).
+   */
+  endSessions(sessionIds: readonly string[]): void {
+    if (!this.server || sessionIds.length === 0) {
+      return;
+    }
+    const rooms = sessionIds.map(sessionRoom);
+    const ended: EphemeralEvent = { id: null, type: 'session.ended', data: {} };
+    this.server.to(rooms).emit(EVENT_NAME, ended);
+    this.server.in(rooms).disconnectSockets();
+  }
+
   private emit(envelope: DurableEvent | EphemeralEvent, personIds: readonly string[]): void {
     if (!this.server || personIds.length === 0) {
       return;

@@ -40,22 +40,23 @@ export default async function ShellLayout({ children }: LayoutProps<"/">) {
 
   return (
     <SwrProvider>
-      <RealtimeProvider url={loadEnv().CHAT_API_PUBLIC_URL} />
-      <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
-        <ProfilePanelProvider>
-          <div className="flex h-full flex-1">
-            <Rail person={me.person} />
-            <Sidebar
-              channels={channels.channels}
-              directConversations={directConversations.directConversations}
-              viewerId={me.person.id}
-            />
-            <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
-            <ProfilePanel />
-            <Toaster />
-          </div>
-        </ProfilePanelProvider>
-      </OpenDirectConversationProvider>
+      <RealtimeProvider url={loadEnv().CHAT_API_PUBLIC_URL}>
+        <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
+          <ProfilePanelProvider>
+            <div className="flex h-full flex-1">
+              <Rail person={me.person} />
+              <Sidebar
+                channels={channels.channels}
+                directConversations={directConversations.directConversations}
+                viewerId={me.person.id}
+              />
+              <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
+              <ProfilePanel />
+              <Toaster />
+            </div>
+          </ProfilePanelProvider>
+        </OpenDirectConversationProvider>
+      </RealtimeProvider>
     </SwrProvider>
   );
 }

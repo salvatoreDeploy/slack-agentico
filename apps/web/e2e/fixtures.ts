@@ -748,9 +748,12 @@ export function collectRealtimePayloads(page: Page): () => Promise<string[]> {
 
 /**
  * Recusa a conexão do tempo real nas próximas aberturas da página, para os cenários de antes da F05
- * em que nenhum evento pode confirmar a Mensagem, como o envio cuja resposta se perdeu.
+ * em que nenhum evento pode confirmar a Mensagem, como o envio cuja resposta se perdeu. Devolve como
+ * desbloquear: o Socket.IO volta a conseguir conectar na próxima tentativa automática, pelo polling.
  */
-export async function blockRealtime(page: Page): Promise<void> {
-  await page.route((url) => isRealtimeUrl(url.href), (route) => route.abort());
-  await page.routeWebSocket((url) => isRealtimeUrl(url.href), (ws) => ws.close());
+export async function blockRealtime(page: Page): Promise<() => Promise<void>> {
+  const matcher = (url: URL) => isRealtimeUrl(url.href);
+  await page.route(matcher, (route) => route.abort());
+  await page.routeWebSocket(matcher, (ws) => ws.close());
+  return () => page.unroute(matcher);
 }
