@@ -546,9 +546,10 @@ aparecer no endereço.
   apaga o cookie e manda para "Entrar". Antes de apagar, ele confere a Sessão de novo: se ela ainda
   vale, ou se a API do chat não responde, só volta ao `voltar`, para um link de outro site não
   tirar ninguém do chat.
-- Um 401 no WebSocket fecha a conexão e manda para "Entrar". Alteração `planejada` (spec da F05,
-  "Fim da Sessão"): a conexão recusada com `unauthenticated` e o evento `session.ended` levam a
-  `/api/sessao/expirada?voltar=<página atual>`.
+- A conexão do tempo real recusada com `unauthenticated` e o evento `session.ended` levam a
+  `/api/sessao/expirada?voltar=<página atual>`, por navegação completa (spec da F05, "Fim da
+  Sessão"). Na aba que sai, o menu fecha a conexão antes da ação Sair, que já leva a Entrar: o
+  `session.ended` que chegasse no meio dela a levaria a Entrar com o `voltar` da página.
 - Sair apaga o cookie mesmo quando a API do chat falha por rede ou com um 5xx. A Sessão fica no
   banco até vencer ou ser revogada.
 - As páginas com Sessão são dinâmicas, porque leem o cookie, e não ficam em cache. Voltar pelo

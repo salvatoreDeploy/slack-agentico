@@ -1,6 +1,6 @@
 # 04: Fim da Sessão no tempo real
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** quando a Sessão acaba, o tempo real daquele navegador acaba junto, sem esperar
 uma ação da Pessoa. Sair numa aba leva todas as abas do navegador a Entrar na hora, e trocar a
