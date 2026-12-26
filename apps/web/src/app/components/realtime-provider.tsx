@@ -11,7 +11,7 @@ import { historyCacheKey } from "../utils/swr-keys";
 /** O nome em que todo evento do tempo real chega (LLD, "Tempo real"). */
 const EVENT_NAME: EventName = "event";
 
-/** A mensagem da conexão recusada no handshake, igual em todos os casos. */
+/** A recusa do handshake por Sessão inválida, a única que é fim da Sessão. */
 const UNAUTHENTICATED: ConnectionRefusal = "unauthenticated";
 
 interface RealtimeActions {
@@ -53,7 +53,9 @@ export function RealtimeProvider({ url, children }: { url: string; children: Rea
         goToExpiredSession();
       }
     });
-    // Os outros erros de conexão seguem a reconexão automática do Socket.IO.
+    // Só a Sessão inválida leva a Entrar. A recusa `connection_refused` (origem errada, erro
+    // inesperado) deixa a página sem o tempo real, porque levar a Entrar a faria voltar e ser recusada
+    // de novo, sem fim; um erro de rede segue a reconexão automática do Socket.IO.
     socket.on("connect_error", (error) => {
       if (error.message === UNAUTHENTICATED) {
         goToExpiredSession();

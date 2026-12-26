@@ -6,10 +6,7 @@ import { queryTestDatabase } from './test-database.js';
  * Grava uma Sessão da Pessoa direto no banco, vencendo em `expiresInMs` (negativo: já vencida), e
  * devolve o id. Para os testes que só precisam da linha, sem entrar pela rota.
  */
-export async function insertSession(
-  personId: string,
-  expiresInMs = 60 * 60 * 1000,
-): Promise<string> {
+export async function insertSession(personId: string, expiresInMs = 60 * 60 * 1000): Promise<string> {
   const id = uuidv7();
   await queryTestDatabase(
     `INSERT INTO sessions (id, person_id, token_hash, last_used_at, expires_at)
@@ -35,8 +32,5 @@ export interface SessionTimes {
 
 /** O último uso e a validade de cada Sessão da Pessoa no banco. */
 export function findSessionTimes(personId: string): Promise<SessionTimes[]> {
-  return queryTestDatabase<SessionTimes>(
-    'SELECT last_used_at, expires_at FROM sessions WHERE person_id = $1',
-    [personId],
-  );
+  return queryTestDatabase<SessionTimes>('SELECT last_used_at, expires_at FROM sessions WHERE person_id = $1', [personId]);
 }

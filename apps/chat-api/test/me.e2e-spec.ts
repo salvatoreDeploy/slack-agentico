@@ -1,12 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
-import {
-  ageSessions,
-  createPerson,
-  login,
-  sessionCookie,
-} from './support/auth-routes.js';
+import { ageSessions, createPerson, login, sessionCookie } from './support/auth-routes.js';
 import { createTestApp } from './support/create-test-app.js';
 import { findSessionTimes } from './support/session-rows.js';
 import { closeTestDatabase } from './support/test-database.js';
@@ -68,9 +63,7 @@ describe('GET /v1/me (e2e)', () => {
     expect(response.status).toBe(200);
     const [session] = await findSessionTimes(person.id);
     expect(Date.now() - session.last_used_at.getTime()).toBeLessThan(5_000);
-    expect(session.expires_at.getTime() - session.last_used_at.getTime()).toBe(
-      THIRTY_DAYS_MS,
-    );
+    expect(session.expires_at.getTime() - session.last_used_at.getTime()).toBe(THIRTY_DAYS_MS);
   });
 
   it('não renova antes do intervalo de renovação', async () => {

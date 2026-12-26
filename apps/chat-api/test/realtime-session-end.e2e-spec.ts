@@ -4,32 +4,15 @@ import { Socket } from 'socket.io-client';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { RealtimeGateway } from '../src/realtime/realtime.gateway.js';
-import {
-  SESSION_DURATION_MS,
-  SESSION_RENEWAL_INTERVAL_MS,
-} from '../src/sessions/session-rules.js';
-import {
-  ageSessions,
-  createPerson,
-  login,
-  logout,
-  sessionCookie,
-  TestPerson,
-} from './support/auth-routes.js';
+import { SESSION_DURATION_MS, SESSION_RENEWAL_INTERVAL_MS } from '../src/sessions/session-rules.js';
+import { ageSessions, createPerson, login, logout, sessionCookie, TestPerson } from './support/auth-routes.js';
 import { insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { deletePerson } from './support/message-rows.js';
 import { sendMessage } from './support/message-routes.js';
-import {
-  connectSocket,
-  nextEvent,
-  serverDisconnect,
-} from './support/realtime-client.js';
+import { connectSocket, nextEvent, serverDisconnect } from './support/realtime-client.js';
 import { findSessionTimes } from './support/session-rows.js';
-import {
-  closeTestDatabase,
-  queryTestDatabase,
-} from './support/test-database.js';
+import { closeTestDatabase, queryTestDatabase } from './support/test-database.js';
 
 const SESSION_ENDED: ChatEvent = { id: null, type: 'session.ended', data: {} };
 
@@ -69,11 +52,7 @@ describe('Fim da Sessão no tempo real (e2e)', () => {
    * Prova que a conexão continua: uma Mensagem num Canal da Pessoa chega a ela como o próximo
    * evento, e não um `session.ended`.
    */
-  async function expectStillConnected(
-    socket: Socket,
-    person: TestPerson,
-    token: string,
-  ): Promise<void> {
+  async function expectStillConnected(socket: Socket, person: TestPerson, token: string): Promise<void> {
     const channel = await insertChannel({ participants: [person.id] });
     const next = nextEvent(socket);
     await sendMessage(app, token, channel.id, 'a conexão continua').expect(201);
@@ -91,36 +70,24 @@ describe('Fim da Sessão no tempo real (e2e)', () => {
 
     await logout(app, leaving);
 
-    expect((await ended).map(([event]) => event)).toEqual([
-      SESSION_ENDED,
-      SESSION_ENDED,
-    ]);
+    expect((await ended).map(([event]) => event)).toEqual([SESSION_ENDED, SESSION_ENDED]);
     await expectStillConnected(other, person, staying);
   });
 
   it('trocar a senha fecha as conexões das outras Sessões, e a atual continua', async () => {
     const person = await createPerson(app);
     const current = await login(app, person);
-    const others = [
-      await connect(await login(app, person)),
-      await connect(await login(app, person)),
-    ];
+    const others = [await connect(await login(app, person)), await connect(await login(app, person))];
     const currentSocket = await connect(current);
     const ended = Promise.all(others.map(sessionEnded));
 
     const response = await request(app.getHttpServer())
       .put('/v1/me/password')
       .set('Cookie', sessionCookie(current))
-      .send({
-        current_password: person.password,
-        new_password: 'senha-nova-segura-1',
-      });
+      .send({ current_password: person.password, new_password: 'senha-nova-segura-1' });
 
     expect(response.status).toBe(204);
-    expect((await ended).map(([event]) => event)).toEqual([
-      SESSION_ENDED,
-      SESSION_ENDED,
-    ]);
+    expect((await ended).map(([event]) => event)).toEqual([SESSION_ENDED, SESSION_ENDED]);
     await expectStillConnected(currentSocket, person, current);
   });
 
@@ -128,32 +95,27 @@ describe('Fim da Sessão no tempo real (e2e)', () => {
     [
       'apagada no banco',
       async (person) => {
-        await queryTestDatabase('DELETE FROM sessions WHERE person_id = $1', [
-          person.id,
-        ]);
+        await queryTestDatabase('DELETE FROM sessions WHERE person_id = $1', [person.id]);
       },
     ],
     ['vencida', (person) => ageSessions(person, SESSION_DURATION_MS + 60_000)],
     ['da Pessoa apagada', (person) => deletePerson(person.id)],
   ];
 
-  it.each(invalidations)(
-    'a conferência fecha a conexão da Sessão %s',
-    async (_case, invalidate) => {
-      const person = await createPerson(app);
-      const socket = await connect(await login(app, person));
-      const otherPerson = await createPerson(app);
-      const otherToken = await login(app, otherPerson);
-      const otherSocket = await connect(otherToken);
-      await invalidate(person);
-      const ended = sessionEnded(socket);
+  it.each(invalidations)('a conferência fecha a conexão da Sessão %s', async (_case, invalidate) => {
+    const person = await createPerson(app);
+    const socket = await connect(await login(app, person));
+    const otherPerson = await createPerson(app);
+    const otherToken = await login(app, otherPerson);
+    const otherSocket = await connect(otherToken);
+    await invalidate(person);
+    const ended = sessionEnded(socket);
 
-      await app.get(RealtimeGateway).checkConnectedSessions();
+    await app.get(RealtimeGateway).checkConnectedSessions();
 
-      expect((await ended)[0]).toEqual(SESSION_ENDED);
-      await expectStillConnected(otherSocket, otherPerson, otherToken);
-    },
-  );
+    expect((await ended)[0]).toEqual(SESSION_ENDED);
+    await expectStillConnected(otherSocket, otherPerson, otherToken);
+  });
 
   it('a conferência e os eventos não renovam a Sessão', async () => {
     const person = await createPerson(app);
@@ -162,16 +124,12 @@ describe('Fim da Sessão no tempo real (e2e)', () => {
     const [before] = await findSessionTimes(person.id);
     const author = await createPerson(app);
     const authorToken = await login(app, author);
-    const channel = await insertChannel({
-      participants: [person.id, author.id],
-    });
+    const channel = await insertChannel({ participants: [person.id, author.id] });
 
     await app.get(RealtimeGateway).checkConnectedSessions();
 
     const next = nextEvent(socket);
-    await sendMessage(app, authorToken, channel.id, 'chega sem renovar').expect(
-      201,
-    );
+    await sendMessage(app, authorToken, channel.id, 'chega sem renovar').expect(201);
     expect((await next).type).toBe('history.item_added');
     expect(socket.connected).toBe(true);
     expect(await findSessionTimes(person.id)).toEqual([before]);
@@ -186,8 +144,6 @@ describe('Fim da Sessão no tempo real (e2e)', () => {
 
     const [{ last_used_at, expires_at }] = await findSessionTimes(person.id);
     expect(Date.now() - last_used_at.getTime()).toBeLessThan(5_000);
-    expect(expires_at.getTime() - last_used_at.getTime()).toBe(
-      SESSION_DURATION_MS,
-    );
+    expect(expires_at.getTime() - last_used_at.getTime()).toBe(SESSION_DURATION_MS);
   });
 });

@@ -52,8 +52,11 @@ estão, com os critérios de aceite de lá. Esta spec acrescenta as que o PRD n�
   - O gateway lê o cookie `session` dos cabeçalhos do handshake e o confere pelo
     `SessionsService.authenticate`, o mesmo do guard do REST. Por isso, o handshake renova a Sessão
     quando ela está no prazo de renovação, como qualquer requisição.
-  - Sem cookie, com a Sessão desconhecida ou vencida, ou com a origem errada, a conexão é recusada
-    com o erro `unauthenticated`, sem distinguir os casos.
+  - Sem cookie, ou com a Sessão desconhecida ou vencida, a conexão é recusada com o erro
+    `unauthenticated`, sem distinguir os casos. A origem errada e um erro inesperado, como o banco
+    fora do ar, recebem `connection_refused`, que a web não trata como fim da Sessão: levar a Entrar
+    faria a página voltar com a Sessão válida e ser recusada de novo, sem fim. A origem é conferida
+    antes da Sessão, então quem vem de outra origem não sabe nada da Sessão.
 - **Salas:** cada conexão entra em duas salas, `person:<id>` e `session:<id>`. Não há sala por
   Conversa: um evento de Conversa vai para as salas das Pessoas que participam dela. Assim, um
   Convite não precisa colocar as conexões abertas de quem foi convidado numa sala nova.
@@ -311,8 +314,9 @@ rule de testes da API e no `apps/web/AGENTS.md`, "Testes de ponta a ponta".
     o que cada cliente recebeu;
   - a rule de testes da API passa a aceitar o cliente Socket.IO na ponta a ponta.
 - **Handshake:**
-  - sem cookie, com a Sessão revogada ou vencida (envelhecida no banco) e com a origem errada, a
-    conexão é recusada com `unauthenticated`;
+  - sem cookie e com a Sessão revogada ou vencida (envelhecida no banco), a conexão é recusada
+    com `unauthenticated`; com a origem errada, mesmo com a Sessão válida, com
+    `connection_refused`;
   - com a Sessão válida, chega o `sync`.
 - **Mensagem:**
   - o envio entrega `history.item_added` aos Participantes, inclusive a outra conexão de quem
