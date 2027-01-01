@@ -217,7 +217,7 @@ ao voltar, e a página traz a Mensagem de novo do servidor.
 
 ## 3. Falha no envio e tentar de novo (F02-T04)
 
-O atalho `routeSend` intercepta o `POST` da Server Action no endereço do Canal.
+O atalho `routeChannelActions` intercepta o `POST` da Server Action no endereço do Canal.
 
 ### 3.1 falha-no-envio-e-tentar-de-novo
 

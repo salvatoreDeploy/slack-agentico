@@ -20,8 +20,7 @@ test.describe("Histórico paginado", () => {
   }) => {
     const channel = await privateChannel([person]);
     await insertMessages(database, { channelId: channel.id, authorId: person.id, count: 60 });
-    const older = await holdOlderPages(page, channel);
-    await older.release();
+    const older = await holdOlderPages(page, channel, { released: true });
     await openChannel(page, channel);
     await expect(numberedMessageOf(page, channel, 11)).toBeAttached();
     await expect(channelIntroOf(page, channel)).toHaveCount(0);
@@ -29,7 +28,7 @@ test.describe("Histórico paginado", () => {
     await wheelHistoryUntil(page, () => channelIntroOf(page, channel).isVisible());
 
     await expect(numberedMessageOf(page, channel, 1)).toBeAttached();
-    await wheelHistoryUntil(page, () => true);
+    await page.mouse.wheel(0, -600);
     expect(older.requests()).toBe(1);
   });
 });

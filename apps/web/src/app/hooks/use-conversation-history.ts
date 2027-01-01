@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import useSWRInfinite from "swr/infinite";
 import { listHistoryPage } from "../actions/list-history-page";
 import { useRealtime } from "../components/realtime-provider";
@@ -59,26 +59,20 @@ export function useConversationHistory(conversationId: string, initialPage: Hist
     [onLost, conversationId, returnPath, mutate],
   );
   const [older, setOlder] = useState<OlderPageState>("idle");
-  const isLoadingOlder = useRef(false);
+  /** Lê a página anterior ao item `before`. Quem chama pede uma por vez: o sentinela e o "Tentar de novo". */
   const loadOlder = useCallback(
     (before: string) => {
-      if (isLoadingOlder.current) {
-        return;
-      }
-      isLoadingOlder.current = true;
       setOlder("loading");
       listHistoryPage(conversationId, before, returnPath)
         .then((result) => {
           if (result.status !== "ok") {
-            throw new Error("A Conversa não foi encontrada.");
+            setOlder("failed");
+            return;
           }
           void mutate((current) => withOlderPage(current, before, result), { revalidate: false });
           setOlder("idle");
         })
-        .catch(() => setOlder("failed"))
-        .finally(() => {
-          isLoadingOlder.current = false;
-        });
+        .catch(() => setOlder("failed"));
     },
     [conversationId, returnPath, mutate],
   );

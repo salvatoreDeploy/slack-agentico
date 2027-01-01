@@ -83,7 +83,9 @@ export function ChannelConversation({
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
+        // Um pedido por observador: o próximo nasce depois da leitura, com o `older` de volta a `idle`.
         if (entry?.isIntersecting) {
+          observer.disconnect();
           loadOlder(oldestId);
         }
       },
@@ -165,36 +167,36 @@ export function ChannelConversation({
   return (
     <>
       <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        ref={scrollerRef}
-        role="region"
-        aria-label="Histórico"
-        tabIndex={0}
-        className="flex flex-1 flex-col-reverse overflow-y-auto focus-visible:-outline-offset-2"
-      >
-        <div className="flex flex-col pb-2">
-          <div ref={sentinelRef} aria-hidden />
-          {oldestId && <HistoryTop state={older} onRetry={() => loadOlder(oldestId)} />}
-          {lastPage.hasMore ? null : intro}
-          <ol aria-label={listLabel} className="flex flex-col">
-            {rows.map(({ item, status, date, startsDay }) => (
-              <Fragment key={itemKey(item)}>
-                {isClient && startsDay && (
-                  <li>
-                    <DayDivider label={dayLabel(date, now)} />
-                  </li>
-                )}
-                {item.kind === "text" ? (
-                  <MessageItem message={item} status={status} showTime={isClient} onRetry={retry} />
-                ) : (
-                  <InviteNoticeItem notice={item} />
-                )}
-              </Fragment>
-            ))}
-          </ol>
+        <div
+          ref={scrollerRef}
+          role="region"
+          aria-label="Histórico"
+          tabIndex={0}
+          className="flex flex-1 flex-col-reverse overflow-y-auto focus-visible:-outline-offset-2"
+        >
+          <div className="flex flex-col pb-2">
+            <div ref={sentinelRef} aria-hidden />
+            {oldestId && <HistoryTop state={older} onRetry={() => loadOlder(oldestId)} />}
+            {lastPage.hasMore ? null : intro}
+            <ol aria-label={listLabel} className="flex flex-col">
+              {rows.map(({ item, status, date, startsDay }) => (
+                <Fragment key={itemKey(item)}>
+                  {isClient && startsDay && (
+                    <li>
+                      <DayDivider label={dayLabel(date, now)} />
+                    </li>
+                  )}
+                  {item.kind === "text" ? (
+                    <MessageItem message={item} status={status} showTime={isClient} onRetry={retry} />
+                  ) : (
+                    <InviteNoticeItem notice={item} />
+                  )}
+                </Fragment>
+              ))}
+            </ol>
+          </div>
         </div>
-      </div>
-      {hasNewItems && <NewMessagesPill onClick={goToEnd} />}
+        {hasNewItems && <NewMessagesPill onClick={goToEnd} />}
       </div>
       {closedNotice ? (
         <p className="border-t border-border px-5 pt-4 pb-6 text-center text-small text-fg-muted">{closedNotice}</p>

@@ -3,13 +3,9 @@
 import {
   expect,
   historyScrollerOf,
-  insertMessages,
   newMessagesPillOf,
-  openChannel,
-  readAboveInChannel,
-  realtimeOf,
+  readAboveWithOtherPerson,
   sendFromComposer,
-  signInWithRealtime,
   test,
 } from "../fixtures";
 
@@ -23,12 +19,7 @@ test.describe("Novas mensagens", () => {
     privateChannel,
   }) => {
     const channel = await privateChannel([person, otherPerson]);
-    await insertMessages(database, { channelId: channel.id, authorId: otherPerson.id, count: 60 });
-    const otherPage = await signInWithRealtime(browser, otherPerson);
-    const otherRealtime = realtimeOf(otherPage);
-    await openChannel(otherPage, channel);
-    await otherRealtime;
-    await readAboveInChannel(page, channel);
+    const { otherPage } = await readAboveWithOtherPerson(page, browser, database, channel, otherPerson);
     await sendFromComposer(otherPage, channel, "Chegou enquanto lia");
     await expect(newMessagesPillOf(page)).toBeVisible();
 

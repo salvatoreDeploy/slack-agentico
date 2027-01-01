@@ -340,8 +340,8 @@ export async function routeServerAction(page: Page, url: string, handle: (route:
   });
 }
 
-/** Intercepta as chamadas de Server Action do Canal, como o envio de Mensagem. */
-export async function routeSend(
+/** Intercepta as chamadas de Server Action do Canal, como o envio de Mensagem e a leitura de uma página do Histórico. */
+export async function routeChannelActions(
   page: Page,
   channel: TestChannel,
   handle: (route: Route) => Promise<void>,
@@ -359,7 +359,7 @@ export async function failSends(
   options: { afterReaching?: boolean } = {},
 ): Promise<{ release: () => void }> {
   let isFailing = true;
-  await routeSend(page, channel, async (route) => {
+  await routeChannelActions(page, channel, async (route) => {
     if (!isFailing) {
       await route.continue();
       return;
@@ -377,7 +377,7 @@ export async function sendFromComposer(page: Page, channel: TestChannel, text: s
   const composer = composerOf(page, channel);
   await composer.fill(text);
   await composer.press("Enter");
-  return historyOf(page, channel).getByRole("listitem").filter({ hasText: text });
+  return messageOf(page, channel, text);
 }
 
 /** O aviso de Mensagem não enviada, dentro da Mensagem. */
@@ -604,7 +604,7 @@ export async function routeInviteActions(
   channel: TestChannel,
   handlers: { search?: (route: Route) => Promise<void>; invite?: (route: Route) => Promise<void> },
 ): Promise<void> {
-  await routeSend(page, channel, async (route) => {
+  await routeChannelActions(page, channel, async (route) => {
     const isInvite = (route.request().postData() ?? "").includes('",["');
     const handle = isInvite ? handlers.invite : handlers.search;
     await (handle ? handle(route) : route.continue());
@@ -854,11 +854,14 @@ export async function insertMessages(
   );
 }
 
+/** Um item da lista do Histórico do Canal, pelo texto. */
+export function messageOf(page: Page, channel: TestChannel, text: string): Locator {
+  return historyOf(page, channel).getByRole("listitem").filter({ hasText: text });
+}
+
 /** Uma das Mensagens de `insertMessages` na lista do Histórico, pelo número. */
 export function numberedMessageOf(page: Page, channel: TestChannel, n: number): Locator {
-  return historyOf(page, channel)
-    .getByRole("listitem")
-    .filter({ hasText: `Mensagem ${String(n).padStart(2, "0")}` });
+  return messageOf(page, channel, `Mensagem ${String(n).padStart(2, "0")}`);
 }
 
 /** O contêiner de rolagem do Histórico, que recebe o foco para a rolagem pelo teclado. */
@@ -879,16 +882,18 @@ function isOlderPageRequest(request: Request): boolean {
 /**
  * Segura as leituras das páginas anteriores do Histórico do Canal até o teste decidir: `fail()` faz
  * as seguradas falharem, e as próximas continuam seguradas; `release()` deixa seguir as seguradas e
- * todas as próximas. `requests` conta as leituras pedidas.
+ * todas as próximas. `requests` conta as leituras pedidas; com `released`, elas seguem desde o começo,
+ * só contadas.
  */
 export async function holdOlderPages(
   page: Page,
   channel: TestChannel,
+  { released = false }: { released?: boolean } = {},
 ): Promise<{ fail: () => Promise<void>; release: () => Promise<void>; requests: () => number }> {
-  let isReleased = false;
+  let isReleased = released;
   let count = 0;
   const held: Route[] = [];
-  await routeServerAction(page, `**/canais/${channel.id}`, async (route) => {
+  await routeChannelActions(page, channel, async (route) => {
     if (!isOlderPageRequest(route.request())) {
       await route.continue();
       return;
@@ -946,4 +951,29 @@ export async function readAboveInChannel(page: Page, channel: TestChannel): Prom
   await reading.scrollIntoViewIfNeeded();
   await expect(numberedMessageOf(page, channel, 60)).not.toBeInViewport();
   return reading;
+}
+
+/**
+ * O cenário da pílula "Novas mensagens": o Canal com 60 Mensagens da outra Pessoa, aberto por ela
+ * num segundo contexto, e a Pessoa lendo acima. Devolve a página da outra Pessoa, para enviar, e a
+ * Mensagem que a Pessoa lê.
+ */
+export async function readAboveWithOtherPerson(
+  page: Page,
+  browser: Browser,
+  database: pg.Pool,
+  channel: TestChannel,
+  otherPerson: TestPerson,
+): Promise<{ otherPage: Page; reading: Locator }> {
+  await insertMessages(database, { channelId: channel.id, authorId: otherPerson.id, count: 60 });
+  const [otherPage, reading] = await Promise.all([
+    signInWithRealtime(browser, otherPerson).then(async (other) => {
+      const realtime = realtimeOf(other);
+      await openChannel(other, channel);
+      await realtime;
+      return other;
+    }),
+    readAboveInChannel(page, channel),
+  ]);
+  return { otherPage, reading };
 }

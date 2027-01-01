@@ -16,30 +16,20 @@ const END_TOLERANCE_PX = 8;
  */
 export function useHistoryScroll(scrollerRef: RefObject<HTMLElement | null>, lastKey: string | undefined) {
   const [isAtEnd, setIsAtEnd] = useState(true);
-  const [hasNewItems, setHasNewItems] = useState(false);
+  // O último item visto no fim. Uma página anterior muda o primeiro item, e a confirmação de uma
+  // Mensagem desta aba mantém a chave: só um item novo no fim, com a lista longe dele, mostra a pílula.
   const [seenKey, setSeenKey] = useState(lastKey);
-
-  // O último item mudou: uma página anterior muda o primeiro, e a confirmação de uma Mensagem desta
-  // aba mantém a chave, então só um item novo no fim mostra a pílula.
-  if (lastKey !== seenKey) {
+  if (isAtEnd && lastKey !== seenKey) {
     setSeenKey(lastKey);
-    if (!isAtEnd) {
-      setHasNewItems(true);
-    }
   }
+  const hasNewItems = !isAtEnd && lastKey !== seenKey;
 
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) {
       return;
     }
-    const onScroll = () => {
-      const atEnd = Math.abs(scroller.scrollTop) <= END_TOLERANCE_PX;
-      setIsAtEnd(atEnd);
-      if (atEnd) {
-        setHasNewItems(false);
-      }
-    };
+    const onScroll = () => setIsAtEnd(Math.abs(scroller.scrollTop) <= END_TOLERANCE_PX);
     scroller.addEventListener("scroll", onScroll, { passive: true });
     return () => scroller.removeEventListener("scroll", onScroll);
   }, [scrollerRef]);
@@ -47,7 +37,6 @@ export function useHistoryScroll(scrollerRef: RefObject<HTMLElement | null>, las
   const scrollToEnd = useCallback(() => {
     scrollerRef.current?.scrollTo({ top: 0 });
     setIsAtEnd(true);
-    setHasNewItems(false);
   }, [scrollerRef]);
 
   return { hasNewItems, scrollToEnd };

@@ -1,17 +1,7 @@
 // spec: e2e/plans/05-tempo-real.plan.md
 // seed: e2e/seed.spec.ts
 import AxeBuilder from "@axe-core/playwright";
-import {
-  expect,
-  insertMessages,
-  newMessagesPillOf,
-  openChannel,
-  readAboveInChannel,
-  realtimeOf,
-  sendFromComposer,
-  signInWithRealtime,
-  test,
-} from "../fixtures";
+import { expect, newMessagesPillOf, readAboveWithOtherPerson, sendFromComposer, test } from "../fixtures";
 
 test.describe("Acessibilidade", () => {
   test("o Canal com a pílula Novas mensagens não tem violações do axe-core", async ({
@@ -23,12 +13,7 @@ test.describe("Acessibilidade", () => {
     privateChannel,
   }) => {
     const channel = await privateChannel([person, otherPerson]);
-    await insertMessages(database, { channelId: channel.id, authorId: otherPerson.id, count: 60 });
-    const otherPage = await signInWithRealtime(browser, otherPerson);
-    const otherRealtime = realtimeOf(otherPage);
-    await openChannel(otherPage, channel);
-    await otherRealtime;
-    await readAboveInChannel(page, channel);
+    const { otherPage } = await readAboveWithOtherPerson(page, browser, database, channel, otherPerson);
     await sendFromComposer(otherPage, channel, "Chegou enquanto lia");
     await expect(newMessagesPillOf(page)).toBeVisible();
 

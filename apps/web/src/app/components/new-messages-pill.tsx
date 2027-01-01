@@ -1,4 +1,5 @@
 import { ArrowDown } from "lucide-react";
+import { Button } from "./button";
 
 interface NewMessagesPillProps {
   onClick: () => void;
@@ -11,13 +12,13 @@ interface NewMessagesPillProps {
  */
 export function NewMessagesPill({ onClick }: NewMessagesPillProps) {
   return (
-    <button
+    <Button
       type="button"
       onClick={onClick}
-      className="absolute -bottom-2.5 left-1/2 flex h-7 -translate-x-1/2 items-center gap-2 rounded-pill bg-primary px-3 text-small font-bold text-on-primary shadow-2 hover:bg-primary-hover"
+      className="absolute -bottom-2.5 left-1/2 h-7 -translate-x-1/2 rounded-pill px-3 text-small shadow-2"
     >
       <ArrowDown className="size-4" aria-hidden />
       Novas mensagens
-    </button>
+    </Button>
   );
 }
