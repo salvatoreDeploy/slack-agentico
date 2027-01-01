@@ -100,7 +100,7 @@ Os módulos das outras funcionalidades entram com elas.
 | `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe; grava e lê também o Aviso no histórico, e recusa a Mensagem na Conversa direta encerrada, perguntando ao `conversations` |
 | `invites` | O Convite a um Canal privado: confere quem convida e o Canal, e grava as participações pelo `conversations` e o Aviso no histórico pelo `messages`, na mesma transação; fica fora dos dois para não haver ciclo entre eles | existe |
 | `events` | Publica os eventos do tempo real: gera o identificador, grava nos eventos de reconexão e emite pelo WebSocket; emite os eventos efêmeros, encerra a conexão de uma Sessão e lê os eventos de reconexão. Não depende de módulo de domínio; `messages`, `invites`, `conversations` e `sessions` dependem dele, e não do `realtime`, para não haver ciclo com o `sessions` (spec da F05, "Módulos da API do chat") | existe |
-| `realtime` | O gateway do WebSocket: handshake, salas por Pessoa e por Sessão, a resposta `sync` da reconexão, o Aviso de digitando e a "Conferência das Sessões conectadas"; depende de `sessions`, `conversations` e `events` | existe: o handshake, as salas, a conferência e o `sync`; o Aviso de digitando é `planejada` |
+| `realtime` | O gateway do WebSocket: handshake, salas por Pessoa e por Sessão, a resposta `sync` da reconexão, o Aviso de digitando e a "Conferência das Sessões conectadas"; depende de `sessions`, `conversations` e `events` | existe |
 
 ### Integrações externas
 
