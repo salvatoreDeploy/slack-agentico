@@ -3,7 +3,7 @@ import type { ChatEvent, SyncPayload } from 'chat-events';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import { Socket } from 'socket.io-client';
 import { App } from 'supertest/types.js';
-import { createPerson, login, TestPerson } from './support/auth-routes.js';
+import { signedInPerson } from './support/auth-routes.js';
 import { deleteChannel, insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { blockEventStream } from './support/event-stream-rows.js';
@@ -35,11 +35,6 @@ describe('Falha de gravação dos eventos de reconexão (e2e)', () => {
     await closeTestDatabase();
   });
 
-  async function signedIn(): Promise<{ person: TestPerson; token: string }> {
-    const person = await createPerson(app);
-    return { person, token: await login(app, person) };
-  }
-
   async function connect(token: string, lastEventId?: string): Promise<{ socket: Socket; sync: SyncPayload }> {
     const synced = await connectWithSync(app, token, { lastEventId });
     sockets.push(synced.socket);
@@ -47,8 +42,8 @@ describe('Falha de gravação dos eventos de reconexão (e2e)', () => {
   }
 
   it('com a gravação no Redis falhando, o evento chega assim mesmo e a falha vai para o log', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const { id: channelId } = await insertChannel({
       type: 'private_channel',
       participants: [alice.person.id, bob.person.id],
@@ -68,8 +63,8 @@ describe('Falha de gravação dos eventos de reconexão (e2e)', () => {
   });
 
   it('a reconexão com um identificador anterior a uma falha de gravação responde lost', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const { id: channelId } = await insertChannel({
       type: 'private_channel',
       participants: [alice.person.id, bob.person.id],

@@ -2,6 +2,7 @@
 // seed: e2e/seed.spec.ts
 import {
   composerOf,
+  connectionBannerOf,
   controlNetwork,
   expect,
   expectGeral,
@@ -9,17 +10,12 @@ import {
   historyOf,
   openChannel,
   realtimeOf,
+  RECONNECT_TIMEOUT_MS,
   retryOf,
   sendFromComposer,
   signIn,
   test,
 } from "../fixtures";
-
-/** A faixa de conexão, pelo texto dela (PRD da F05, H8). */
-const BANNER_TEXT = "Sem conexão. Tentando reconectar…";
-
-/** A reconexão automática do Socket.IO espera até alguns segundos entre as tentativas. */
-const RECONNECT_TIMEOUT_MS = 15_000;
 
 test.describe("Queda e reconexão", () => {
   test("a faixa de conexão aparece depois de 2 segundos de queda, sem mover o foco, e some ao reconectar", async ({
@@ -36,7 +32,7 @@ test.describe("Queda e reconexão", () => {
     await realtime;
     const composer = composerOf(page, channel);
     await composer.focus();
-    const banner = page.getByRole("status").filter({ hasText: BANNER_TEXT });
+    const banner = connectionBannerOf(page);
     const cutAt = Date.now();
 
     await network.cut();
@@ -68,7 +64,7 @@ test.describe("Queda e reconexão", () => {
     const realtime = realtimeOf(otherPage);
     await openChannel(otherPage, channel);
     await realtime;
-    const banner = otherPage.getByRole("status").filter({ hasText: BANNER_TEXT });
+    const banner = connectionBannerOf(otherPage);
     await network.cut();
     await expect(banner).toBeVisible();
     await openChannel(page, channel);

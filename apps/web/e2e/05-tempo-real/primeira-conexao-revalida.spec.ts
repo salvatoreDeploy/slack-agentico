@@ -6,13 +6,12 @@ import {
   expect,
   historyOf,
   insertMessage,
+  insertParticipation,
   openChannel,
   participantsButton,
+  RECONNECT_TIMEOUT_MS,
   test,
 } from "../fixtures";
-
-/** A reconexão automática do Socket.IO espera até alguns segundos entre as tentativas. */
-const RECONNECT_TIMEOUT_MS = 15_000;
 
 test.describe("Primeira conexão", () => {
   test("a Mensagem gravada antes de a conexão abrir aparece com a contagem nova, e o texto do campo de Mensagem fica", async ({
@@ -28,10 +27,7 @@ test.describe("Primeira conexão", () => {
     await expect(participantsButton(page)).toHaveAccessibleName("1 participante");
     await composerOf(page, channel).fill("Rascunho que fica");
     await insertMessage(database, { channelId: channel.id, authorId: person.id, body: "Gravada antes da conexão" });
-    await database.query("INSERT INTO participations (conversation_id, person_id) VALUES ($1, $2)", [
-      channel.id,
-      otherPerson.id,
-    ]);
+    await insertParticipation(database, channel.id, otherPerson.id);
 
     await unblock();
 

@@ -4,7 +4,7 @@ import { WifiOff } from "lucide-react";
 import { useIsRealtimeDown } from "./realtime-provider";
 
 /** O texto da faixa (PRD da F05, H8). */
-export const CONNECTION_BANNER_TEXT = "Sem conexão. Tentando reconectar…";
+const CONNECTION_BANNER_TEXT = "Sem conexão. Tentando reconectar…";
 
 /**
  * A faixa de conexão, no topo da coluna da Conversa (frame `Casca / Banner de reconexão`): aparece

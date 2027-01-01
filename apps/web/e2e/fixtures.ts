@@ -536,6 +536,22 @@ export async function failCreateChannel(page: Page): Promise<void> {
   await routeServerAction(page, "**/*", (route) => route.abort());
 }
 
+/** A faixa de conexão, com o texto dela, no `role="status"` que a anuncia. */
+export function connectionBannerOf(page: Page): Locator {
+  return page.getByRole("status").filter({ hasText: "Sem conexão. Tentando reconectar…" });
+}
+
+/** O prazo de uma espera pela reconexão automática do Socket.IO, que espera alguns segundos entre as tentativas. */
+export const RECONNECT_TIMEOUT_MS = 15_000;
+
+/** Grava direto no banco a participação da Pessoa na Conversa, sem Convite nem Aviso. */
+export async function insertParticipation(database: pg.Pool, conversationId: string, personId: string): Promise<void> {
+  await database.query("INSERT INTO participations (conversation_id, person_id) VALUES ($1, $2)", [
+    conversationId,
+    personId,
+  ]);
+}
+
 /** O botão da contagem de Participantes no cabeçalho do Canal privado, pelo nome acessível. */
 export function participantsButton(page: Page): Locator {
   return page.getByRole("button", { name: /^\d+ participantes?$/ });

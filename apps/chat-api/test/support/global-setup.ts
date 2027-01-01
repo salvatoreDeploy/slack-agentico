@@ -1,8 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import pg from 'pg';
-import { createClient } from 'redis';
 import { TEST_DATABASE_NAME, testDatabaseUrl } from './test-database-url.js';
-import { testRedisUrl } from './test-redis-url.js';
+import { withTestRedis } from './test-redis-url.js';
 
 const UNDEFINED_DATABASE = '3D000';
 
@@ -16,17 +15,7 @@ export default async function setup(): Promise<void> {
   const url = testDatabaseUrl();
   await resetSchema(url);
   runMigrations(url);
-  await flushRedis();
-}
-
-async function flushRedis(): Promise<void> {
-  const client = createClient({ url: testRedisUrl() });
-  await client.connect();
-  try {
-    await client.flushDb();
-  } finally {
-    client.destroy();
-  }
+  await withTestRedis((client) => client.flushDb());
 }
 
 async function resetSchema(url: string): Promise<void> {

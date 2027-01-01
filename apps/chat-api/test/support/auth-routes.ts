@@ -33,6 +33,12 @@ export async function createPerson(
   return { id: person.id, name: person.name, username: person.username, email, password };
 }
 
+/** Cria uma Pessoa, como o `createPerson`, e entra com ela: a Pessoa e o token da Sessão. */
+export async function signedInPerson(app: INestApplication<App>): Promise<{ person: TestPerson; token: string }> {
+  const person = await createPerson(app);
+  return { person, token: await login(app, person) };
+}
+
 /** Entra pela rota e devolve o token; falha sozinho se a entrada não der certo. */
 export async function login(app: INestApplication<App>, person: TestPerson): Promise<string> {
   const response = await request(app.getHttpServer())

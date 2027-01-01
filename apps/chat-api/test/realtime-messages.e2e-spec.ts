@@ -3,7 +3,7 @@ import type { ChatEvent, HistoryItemAddedEvent } from 'chat-events';
 import { randomUUID } from 'node:crypto';
 import { Socket } from 'socket.io-client';
 import { App } from 'supertest/types.js';
-import { createPerson, login, TestPerson } from './support/auth-routes.js';
+import { login, signedInPerson } from './support/auth-routes.js';
 import { insertChannel, insertDirectConversation } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { sendMessage } from './support/message-routes.js';
@@ -30,11 +30,6 @@ describe('history.item_added no envio da Mensagem (e2e)', () => {
   });
 
   /** Uma Pessoa com Sessão. */
-  async function signedIn(): Promise<{ person: TestPerson; token: string }> {
-    const person = await createPerson(app);
-    return { person, token: await login(app, person) };
-  }
-
   /** Uma conexão da Sessão, fechada no fim do teste. */
   async function connect(token: string): Promise<Socket> {
     const socket = await connectSocket(app, token);
@@ -52,8 +47,8 @@ describe('history.item_added no envio da Mensagem (e2e)', () => {
   }
 
   it('entrega o history.item_added aos Participantes, também na outra conexão de quem enviou', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const channel = await insertChannel({ participants: [alice.person.id, bob.person.id] });
     const aliceOtherTab = await connect(await login(app, alice.person));
     const bobSocket = await connect(bob.token);
@@ -72,7 +67,7 @@ describe('history.item_added no envio da Mensagem (e2e)', () => {
   });
 
   it('não repete o evento quando o client_message_id se repete', async () => {
-    const alice = await signedIn();
+    const alice = await signedInPerson(app);
     const channel = await insertChannel({ participants: [alice.person.id] });
     const socket = await connect(alice.token);
     const clientMessageId = randomUUID();
@@ -98,9 +93,9 @@ describe('history.item_added no envio da Mensagem (e2e)', () => {
   ];
 
   it.each(outsideConversations)('não entrega a quem não participa %s', async (_case, conversationOf) => {
-    const alice = await signedIn();
-    const carol = await signedIn();
-    const outsider = await signedIn();
+    const alice = await signedInPerson(app);
+    const carol = await signedInPerson(app);
+    const outsider = await signedInPerson(app);
     const conversationId = await conversationOf(alice.person.id, carol.person.id);
     const shared = await insertChannel({ participants: [alice.person.id, outsider.person.id] });
     const outsiderSocket = await connect(outsider.token);

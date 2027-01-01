@@ -24,6 +24,11 @@ export function sessionRoom(sessionId: string): string {
   return `session:${sessionId}`;
 }
 
+/** A mensagem de uma falha, para o log. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** O milissegundo de um identificador `<ms>-<seq>`, ou `null` fora do formato. */
 function msOf(id: string): number | null {
   const match = EVENT_ID.exec(id);
@@ -72,7 +77,7 @@ export class EventsService {
     } catch (error) {
       this.lastFailureMs = msOf(event.id);
       this.logger.warn(
-        `O evento ${event.id} (${event.type}) não foi gravado nos eventos de reconexão: ${error instanceof Error ? error.message : String(error)}`,
+        `O evento ${event.id} (${event.type}) não foi gravado nos eventos de reconexão: ${messageOf(error)}`,
       );
     }
     this.emit(event, personIds);
@@ -97,9 +102,7 @@ export class EventsService {
       const [first, ...rest] = await this.streams.readFrom(personId, lastEventId);
       return first?.id === lastEventId ? { status: 'replay', events: rest.map(({ event }) => event) } : LOST;
     } catch (error) {
-      this.logger.warn(
-        `Os eventos de reconexão não foram lidos: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`Os eventos de reconexão não foram lidos: ${messageOf(error)}`);
       return LOST;
     }
   }

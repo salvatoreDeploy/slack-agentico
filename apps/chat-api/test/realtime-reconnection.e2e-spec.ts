@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import type { ChatEvent, SyncPayload } from 'chat-events';
 import { Socket } from 'socket.io-client';
 import { App } from 'supertest/types.js';
-import { createPerson, login, TestPerson } from './support/auth-routes.js';
+import { signedInPerson, TestPerson } from './support/auth-routes.js';
 import { deleteChannel, insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { sendMessage } from './support/message-routes.js';
@@ -34,11 +34,6 @@ describe('Reconexão do tempo real (e2e)', () => {
   });
 
   /** Uma Pessoa com Sessão. */
-  async function signedIn(): Promise<{ person: TestPerson; token: string }> {
-    const person = await createPerson(app);
-    return { person, token: await login(app, person) };
-  }
-
   /** Uma conexão da Sessão e o `sync` dela; o socket é fechado no fim do teste. */
   async function connect(token: string, lastEventId?: string): Promise<{ socket: Socket; sync: SyncPayload }> {
     const synced = await connectWithSync(app, token, { lastEventId });
@@ -63,8 +58,8 @@ describe('Reconexão do tempo real (e2e)', () => {
   }
 
   it('a reconexão com o último identificador traz os eventos seguintes, em ordem', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const channelId = await privateChannel([alice.person, bob.person]);
     const { socket } = await connect(bob.token);
     const [, second, third] = await sendAndCollect(socket, alice.token, channelId, ['um', 'dois', 'três']);
@@ -76,8 +71,8 @@ describe('Reconexão do tempo real (e2e)', () => {
   });
 
   it('a reconexão com o identificador do último evento traz o replay vazio', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const channelId = await privateChannel([alice.person, bob.person]);
     const { socket } = await connect(bob.token);
     const [last] = await sendAndCollect(socket, alice.token, channelId, ['um']);
@@ -89,7 +84,7 @@ describe('Reconexão do tempo real (e2e)', () => {
   });
 
   it('a primeira conexão, sem identificador, responde lost', async () => {
-    const { token } = await signedIn();
+    const { token } = await signedInPerson(app);
 
     const { sync } = await connect(token);
 
@@ -97,7 +92,7 @@ describe('Reconexão do tempo real (e2e)', () => {
   });
 
   it('a reconexão com um identificador mais antigo que a retenção responde lost', async () => {
-    const { token } = await signedIn();
+    const { token } = await signedInPerson(app);
     const old = `${Date.now() - BEYOND_RETENTION_MS}-0`;
 
     const { sync } = await connect(token, old);
@@ -106,8 +101,8 @@ describe('Reconexão do tempo real (e2e)', () => {
   });
 
   it('a reconexão de cada Participante traz o evento que chegou a ele', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const channelId = await privateChannel([alice.person, bob.person]);
     const aliceConnection = await connect(alice.token);
     const bobConnection = await connect(bob.token);

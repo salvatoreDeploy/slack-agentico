@@ -3,7 +3,7 @@ import type { ChatEvent } from 'chat-events';
 import { Socket } from 'socket.io-client';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
-import { createPerson, login, sessionCookie, TestPerson } from './support/auth-routes.js';
+import { sessionCookie, signedInPerson, TestPerson } from './support/auth-routes.js';
 import { deleteChannel, insertChannel, insertDirectConversation } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { sendMessage } from './support/message-routes.js';
@@ -34,11 +34,6 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
   });
 
   /** Uma Pessoa com Sessão. */
-  async function signedIn(): Promise<{ person: TestPerson; token: string }> {
-    const person = await createPerson(app);
-    return { person, token: await login(app, person) };
-  }
-
   /** Uma conexão da Sessão, fechada no fim do teste. */
   async function connect(token: string): Promise<Socket> {
     const socket = await connectSocket(app, token);
@@ -59,8 +54,8 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
   }
 
   it('criar um Canal público entrega a Conversa a todas as Pessoas', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const aliceSocket = await connect(alice.token);
     const bobSocket = await connect(bob.token);
     const received = Promise.all([nextEvent(aliceSocket), nextEvent(bobSocket)]);
@@ -78,8 +73,8 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
   });
 
   it('criar um Canal privado entrega a Conversa só a quem criou', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const shared = await insertChannel({ participants: [alice.person.id, bob.person.id] });
     const aliceSocket = await connect(alice.token);
     const bobSocket = await connect(bob.token);
@@ -103,9 +98,9 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
   }
 
   it('o Convite entrega a Conversa a quem foi convidado e o Aviso e a contagem aos Participantes', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
-    const carol = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
+    const carol = await signedInPerson(app);
     const channel = await insertChannel({ type: 'private_channel', participants: [alice.person.id, bob.person.id] });
     const inAlice = nextEvents(await connect(alice.token), 2);
     const inBob = nextEvents(await connect(bob.token), 2);
@@ -138,8 +133,8 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
   });
 
   it('o Convite sem Pessoa nova não entrega nada', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const channel = await insertChannel({ type: 'private_channel', participants: [alice.person.id, bob.person.id] });
     const inBob = nextEvent(await connect(bob.token));
 
@@ -156,8 +151,8 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
   }
 
   it('a primeira Mensagem da Conversa direta entrega a Conversa às duas Pessoas, e a segunda não', async () => {
-    const alice = await signedIn();
-    const bob = await signedIn();
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
     const conversationId = await insertDirectConversation(alice.person.id, bob.person.id);
     const aliceSocket = await connect(alice.token);
     const bobSocket = await connect(bob.token);
@@ -192,7 +187,7 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
   });
 
   it('a primeira Mensagem da Conversa consigo mesma entrega a Conversa à Pessoa', async () => {
-    const alice = await signedIn();
+    const alice = await signedInPerson(app);
     const conversationId = await insertDirectConversation(alice.person.id, alice.person.id);
     const received = nextEvents(await connect(alice.token), 2);
 
