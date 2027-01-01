@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-31 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2027-01-01 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -124,8 +124,8 @@ Situação de todas: `planejada`.
 
 | Operação | Recebe | Devolve | Garante |
 | --- | --- | --- | --- |
-| Guardar evento | Pessoas e evento, com o identificador gerado na API: `<ms>-<seq>`, nunca menor que o último gerado, o mesmo para todos os destinatários | Nada | A ordem dos identificadores é a ordem dos eventos; o que passou da `retenção dos eventos de reconexão` é cortado |
-| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | "Perdido" quando não há identificador, quando ele já saiu da `retenção dos eventos de reconexão`, quando houve falha de gravação no Redis depois dele ou quando o Redis não responde; o cliente então recarrega pelo histórico |
+| Guardar evento | Pessoas e evento, com o identificador gerado na API: `<ms>-<seq>`, nunca menor que o último gerado, o mesmo para todos os destinatários | Nada | Um stream por Pessoa, `events:person:<id>`, com o identificador como id da entrada e o envelope em JSON, numa pipeline com todos os destinatários. A ordem dos identificadores é a ordem dos eventos; o que passou da `retenção dos eventos de reconexão` é cortado, e a chave vence depois dela sem gravação nova. Uma falha guarda, na memória da API, o tempo do identificador do evento que falhou, e vai para o log como `warn`, sem o `data`; o evento é emitido assim mesmo |
+| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | A leitura começa no próprio identificador, que tem de ser a primeira entrada: todo evento que a aba aplicou está no stream dela, então a falta dele é perda, inclusive de um Redis que reiniciou sem os dados. "Perdido" também quando não há identificador, quando ele já saiu da `retenção dos eventos de reconexão`, quando o tempo dele é igual ou anterior ao da última falha de gravação, de qualquer destinatário, ou quando o Redis não responde; o cliente então recarrega pelo histórico |
 
 **Contadores (Redis)** — usados pelo Serviço de agentes (HLD 6.3).
 
@@ -355,7 +355,9 @@ para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) fi
 - WebSocket: o handshake leva o cookie de sessão e passa pela conferência de origem ("Segurança");
   o cliente informa no `auth` o `last_event_id`, o último evento durável que aplicou, e o servidor
   responde `sync`, com os eventos seguintes ou "perdido" (spec da F05, "Reconexão"; o `last_event_id`
-  e o `sync` são `planejada`).
+  e o `sync` são `planejada`). O `sync` sai no nome `sync` do Socket.IO, fora do envelope `event`,
+  porque não é durável nem efêmero: `{ status: "replay", events }`, com os eventos no envelope de
+  sempre, ou `{ status: "lost" }`. Um `last_event_id` fora do formato vale como ausente.
 
 **Índice das rotas**
 
@@ -535,8 +537,14 @@ aparecer no endereço.
   requisição.
 - Planejada: os outros eventos do WebSocket atualizam o cache direto, sem nova requisição, e as não
   lidas e as notificações entram nele com a F06 e a F08. Na primeira conexão de uma aba e na resposta
-  "perdido" da reconexão, o cliente revalida a Conversa aberta e a barra lateral, preservando o
-  texto do campo de Mensagem.
+  "perdido" da reconexão, o cliente revalida a Conversa aberta, a barra lateral e a contagem de
+  Participantes, preservando o texto do campo de Mensagem:
+  - as duas listas da barra lateral e a contagem são lidas de novo pelas Server Actions das chaves
+    delas; a contagem ganha uma leitura própria, pela rota da Conversa;
+  - a Conversa aberta lê a primeira página do Histórico, que toma o lugar das páginas do cache,
+    descartando as anteriores, com os itens confirmados depois da leitura;
+  - os eventos que chegam antes do `sync` esperam; o `replay` é aplicado antes deles, e todo evento
+    com identificador igual ou anterior ao último aplicado é descartado.
 
 **Sessão no cliente.**
 
@@ -643,9 +651,9 @@ substitui cada serviço de produção segue o HLD, seção 9, "Implantação e a
 | `chat-api` | `apps/chat-api/Dockerfile.dev` (Node 26, pnpm 11) | 3001 (3000 no contêiner) | API do chat |
 | `postgres` | `postgres:18` | 5432 | Banco do chat, dos agentes e de negócio |
 | `s3` | `chrislusf/seaweedfs:4.52` (`weed mini`) | 8333 (só ela) | Substituto do armazenamento compatível com S3, com o bucket `reports` |
+| `redis` | `redis:8` | 6379 | Eventos de reconexão do WebSocket (planejado, F05) |
 
-Entram depois: o Redis, com a F05 (planejado), e os serviços `agents` e `worker`, quando
-`apps/agents` existir.
+Entram depois os serviços `agents` e `worker`, quando `apps/agents` existir.
 
 O `postgres` e o `s3` têm healthcheck; o `chat-api` só sobe com os dois saudáveis, e o `web`
 sobe depois do `chat-api`. Os dados ficam nos volumes nomeados `postgres-data` e `s3-data`;

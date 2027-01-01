@@ -1,6 +1,6 @@
 # 06: Recuperação depois de uma queda e faixa de conexão
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** quem perde a conexão sabe disso e, ao voltar, recebe o que perdeu sem
 recarregar a página. A faixa de conexão aparece depois de 2 segundos de queda e some ao
