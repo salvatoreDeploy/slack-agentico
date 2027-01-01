@@ -3,13 +3,11 @@
 import {
   choosePerson,
   expect,
-  expectGeral,
   historyOf,
   openChannel,
   openInvite,
   participantsButton,
-  realtimeOf,
-  signIn,
+  signInWithRealtime,
   test,
 } from "../fixtures";
 
@@ -23,13 +21,8 @@ test.describe("Convite na hora", () => {
     privateChannel,
   }) => {
     const channel = await privateChannel([person, otherPerson]);
-    const context = await browser.newContext();
-    const otherPage = await context.newPage();
-    await signIn(otherPage, otherPerson);
-    await expectGeral(otherPage);
-    const otherRealtime = realtimeOf(otherPage);
+    const otherPage = await signInWithRealtime(browser, otherPerson);
     await openChannel(otherPage, channel);
-    await otherRealtime;
     await expect(participantsButton(otherPage)).toHaveAccessibleName("2 participantes");
     await openChannel(page, channel);
     const dialog = await openInvite(page, channel);
@@ -43,6 +36,6 @@ test.describe("Convite na hora", () => {
     await expect(dialog).toBeHidden();
     await expect(participantsButton(page)).toHaveAccessibleName("3 participantes");
     await expect(historyOf(page, channel).getByRole("listitem").filter({ hasText: notice })).toHaveCount(1);
-    await context.close();
+    await otherPage.context().close();
   });
 });

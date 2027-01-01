@@ -2,7 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import { Person } from '../people/person.entity.js';
-import { CHANNEL_TYPES, Conversation, type ConversationType } from './conversation.entity.js';
+import { CHANNEL_TYPES, Conversation } from './conversation.entity.js';
 
 /** A Conversa com o número de Participantes, lidos na mesma consulta. */
 export interface ConversationWithCount {
@@ -147,15 +147,14 @@ export class ConversationsRepository {
     return rows[0] ? { closed: rows[0].closed, isDirect: rows[0].is_direct } : null;
   }
 
-  /** O tipo da Conversa, se a Pessoa participa dela; senão, `null`. */
-  async findParticipatedType(id: string, personId: string): Promise<ConversationType | null> {
-    const rows: { type: ConversationType }[] = await this.txHost.tx.query(
-      `SELECT conversation.type FROM conversations conversation
-       JOIN participations participation ON participation.conversation_id = conversation.id
-       WHERE conversation.id = $1 AND participation.person_id = $2`,
-      [id, personId],
-    );
-    return rows[0]?.type ?? null;
+  /** A Conversa, se a Pessoa participa dela; senão, `null`. */
+  findParticipated(id: string, personId: string): Promise<Conversation | null> {
+    return this.conversations
+      .createQueryBuilder('conversation')
+      .innerJoin('participations', 'participation', 'participation.conversation_id = conversation.id')
+      .where('conversation.id = :id', { id })
+      .andWhere('participation.person_id = :personId', { personId })
+      .getOne();
   }
 
   /**

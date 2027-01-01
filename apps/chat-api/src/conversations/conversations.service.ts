@@ -1,10 +1,10 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { v7 as uuidv7 } from 'uuid';
 import { FieldError, ValidationFailedError } from '../common/errors/validation-failed.error.js';
-import { EventsService } from '../events/events.service.js';
 import { countGraphemes } from '../common/text/graphemes.js';
+import { EventsService } from '../events/events.service.js';
 import {
   CHANNEL_DESCRIPTION_MAX_LENGTH,
   CHANNEL_NAME_MAX_LENGTH,
@@ -26,12 +26,11 @@ import {
   type ConversationWithCount,
   type DirectConversationItem,
   type Participant,
+  type SendState,
 } from './conversations.repository.js';
 
 @Injectable()
 export class ConversationsService {
-  private readonly logger = new Logger(ConversationsService.name);
-
   constructor(
     private readonly conversations: ConversationsRepository,
     private readonly events: EventsService,
@@ -85,16 +84,12 @@ export class ConversationsService {
    * todas as Pessoas, que entram pela participação automática; no privado, quem criou. Roda depois
    * da transação (ADR 0027), e uma falha fica no log sem mudar a resposta: o Canal já está gravado.
    */
-  private async publishChannelAdded(channel: Conversation): Promise<void> {
-    try {
+  private publishChannelAdded(channel: Conversation): Promise<void> {
+    const failure = `O conversation.added do Canal ${channel.id} não foi publicado.`;
+    return this.events.publishAfterCommit(failure, async () => {
       const personIds = await this.conversations.listParticipantIds(channel.id);
       this.events.publish('conversation.added', { conversation: ChannelResponse.of(channel) }, personIds);
-    } catch (error) {
-      this.logger.error(
-        `O conversation.added do Canal ${channel.id} não foi publicado.`,
-        error instanceof Error ? error.stack : undefined,
-      );
-    }
+    });
   }
 
   /**
@@ -215,7 +210,7 @@ export class ConversationsService {
    * Conversa inexistente, antes de revelar o encerramento) e a Conversa não está encerrada. Devolve
    * se a Conversa é direta, para o envio saber se confere a primeira Mensagem.
    */
-  async assertCanSend(id: string, personId: string): Promise<{ isDirect: boolean }> {
+  async assertCanSend(id: string, personId: string): Promise<SendState> {
     const state = isUUID(id) ? await this.conversations.findSendState(id, personId) : null;
     if (!state) {
       throw new ConversationNotFoundError();
@@ -223,7 +218,7 @@ export class ConversationsService {
     if (state.closed) {
       throw new ConversationClosedError();
     }
-    return { isDirect: state.isDirect };
+    return state;
   }
 
   /**
@@ -236,16 +231,18 @@ export class ConversationsService {
 
   /**
    * Confere que a Pessoa pode convidar para a Conversa: ela participa (senão, o mesmo erro da
-   * Conversa inexistente, antes de revelar o tipo) e a Conversa é um Canal privado.
+   * Conversa inexistente, antes de revelar o tipo) e a Conversa é um Canal privado. Devolve o Canal,
+   * para quem publica o Convite.
    */
-  async assertCanInvite(id: string, personId: string): Promise<void> {
-    const type = isUUID(id) ? await this.conversations.findParticipatedType(id, personId) : null;
-    if (!type) {
+  async assertCanInvite(id: string, personId: string): Promise<Conversation> {
+    const conversation = isUUID(id) ? await this.conversations.findParticipated(id, personId) : null;
+    if (!conversation) {
       throw new ConversationNotFoundError();
     }
-    if (type !== 'private_channel') {
+    if (conversation.type !== 'private_channel') {
       throw new ConversationNotPrivateError();
     }
+    return conversation;
   }
 
   /**

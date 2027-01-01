@@ -1,5 +1,6 @@
 import type { Channel, DirectConversationListItem } from "../services/chat-api";
-import { compareDirectConversations } from "./direct-conversation-order";
+
+const NAME_COLLATOR = new Intl.Collator("pt-BR");
 
 /**
  * A lista com o item na posição da ordem, se o id dele ainda não está nela; senão, a mesma lista.
@@ -18,10 +19,26 @@ function withItem<T extends { id: string }>(list: T[], item: T, compare: (a: T, 
  * das rotas"). O nome só tem `a-z`, `0-9` e `-`, então o código de cada caractere basta.
  */
 function compareChannels(a: Channel, b: Channel): number {
-  if (a.name === b.name) {
-    return 0;
+  return a.name < b.name ? -1 : Number(a.name > b.name);
+}
+
+/**
+ * A ordem da lista de Conversas diretas da barra lateral, a mesma da API (spec da F04, "Rotas da API
+ * do chat"): a Conversa consigo mesma primeiro, depois as outras pelo nome da outra Pessoa, com o
+ * @usuário como desempate, e as encerradas por último. A API é a dona da ordem; a web só a usa para
+ * posicionar a Conversa aberta e vazia, que a API não traz, e a que chega pelo tempo real.
+ */
+function compareDirectConversations(a: DirectConversationListItem, b: DirectConversationListItem): number {
+  if (a.is_self !== b.is_self) {
+    return a.is_self ? -1 : 1;
   }
-  return a.name < b.name ? -1 : 1;
+  if (!a.counterpart || !b.counterpart) {
+    return Number(!a.counterpart) - Number(!b.counterpart);
+  }
+  return (
+    NAME_COLLATOR.compare(a.counterpart.name, b.counterpart.name) ||
+    NAME_COLLATOR.compare(a.counterpart.username, b.counterpart.username)
+  );
 }
 
 /** A lista de Canais da barra lateral com o Canal que chegou pelo tempo real, na posição da ordem. */

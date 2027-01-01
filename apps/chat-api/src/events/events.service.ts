@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { DurableEvent, EphemeralEvent, EventName } from 'chat-events';
 import type { Server } from 'socket.io';
 import { EventIdGenerator } from './event-id.js';
@@ -23,6 +23,7 @@ export function sessionRoom(sessionId: string): string {
  */
 @Injectable()
 export class EventsService {
+  private readonly logger = new Logger(EventsService.name);
   private server: Server | null = null;
   private readonly ids = new EventIdGenerator();
 
@@ -40,6 +41,19 @@ export class EventsService {
     personIds: readonly string[],
   ): void {
     this.emit({ id: this.ids.next(), type, data } as DurableEvent, personIds);
+  }
+
+  /**
+   * Roda a publicação de quem grava, depois do commit (ADR 0027): as leituras dos destinatários e as
+   * emissões. Uma falha fica no log, com a mensagem de quem chama, e não muda a resposta, porque o
+   * dado já está gravado.
+   */
+  async publishAfterCommit(failureMessage: string, publish: () => Promise<void>): Promise<void> {
+    try {
+      await publish();
+    } catch (error) {
+      this.logger.error(failureMessage, error instanceof Error ? error.stack : undefined);
+    }
   }
 
   /** Emite um evento efêmero, sem identificador, às conexões das Pessoas. */

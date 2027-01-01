@@ -1,5 +1,5 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import { ValidationFailedError } from '../common/errors/validation-failed.error.js';
 import { DirectConversationListItemResponse } from '../conversations/conversations.dto.js';
@@ -46,8 +46,6 @@ export interface MessagePage {
 
 @Injectable()
 export class MessagesService {
-  private readonly logger = new Logger(MessagesService.name);
-
   constructor(
     private readonly messages: MessagesRepository,
     private readonly conversations: ConversationsService,
@@ -91,62 +89,45 @@ export class MessagesService {
   }
 
   /**
-   * Publica a Mensagem gravada aos Participantes da Conversa, na forma da resposta REST, depois da
-   * transação do envio (ADR 0027). Uma falha aqui fica no log e não muda a resposta: a Mensagem já
-   * está gravada, e a repetição do envio não publicaria de novo.
-   */
-  private async publishItemAdded(message: TextMessage): Promise<void> {
-    try {
-      const personIds = await this.conversations.listParticipantIds(message.conversationId);
-      const item = historyItemResponse({ kind: 'text', message });
-      this.events.publish('history.item_added', { conversation_id: message.conversationId, item }, personIds);
-    } catch (error) {
-      this.logger.error(
-        `O history.item_added da Mensagem ${message.id} não foi publicado.`,
-        error instanceof Error ? error.stack : undefined,
-      );
-    }
-  }
-
-  /**
-   * Grava a Mensagem e, na Conversa direta, confere na mesma transação se ela é a primeira do tipo
+   * Grava a Mensagem na Conversa direta e confere, na mesma transação, se ela é a primeira do tipo
    * `text` (spec da F05, "Eventos"). Cada transação enxerga ao menos a própria Mensagem: duas
    * primeiras simultâneas podem publicar duas vezes, e nenhuma fica sem. A repetição do
    * `client_message_id` não grava nem confere nada.
    */
   @Transactional()
-  private async recordMessage(
-    message: TextMessage,
-    isDirect: boolean,
-  ): Promise<{ created: boolean; isFirstDirect: boolean }> {
+  private async recordDirectMessage(message: TextMessage): Promise<{ created: boolean; isFirstDirect: boolean }> {
     if (!(await this.messages.insert(message))) {
       return { created: false, isFirstDirect: false };
     }
-    const isFirstDirect = isDirect && (await this.messages.isOnlyTextMessage(message.conversationId, message.id));
-    return { created: true, isFirstDirect };
+    return { created: true, isFirstDirect: await this.messages.isOnlyTextMessage(message.conversationId, message.id) };
   }
 
   /**
-   * Publica a Conversa direta a cada Participante, que a vê pela primeira vez na barra lateral. O
-   * `counterpart` e o `is_self` mudam conforme quem recebe, então cada um recebe um evento próprio,
-   * na forma do item de `GET /v1/direct-conversations`. Uma falha fica no log, como no
-   * `history.item_added`.
+   * Publica a Mensagem gravada aos Participantes da Conversa, na forma da resposta REST, depois da
+   * transação do envio (ADR 0027); a repetição do envio não publica de novo. Na primeira Mensagem da
+   * Conversa direta, publica também a Conversa a cada Participante, que a vê pela primeira vez na
+   * barra lateral: o `counterpart` e o `is_self` mudam conforme quem recebe, então cada um recebe um
+   * evento próprio, na forma do item de `GET /v1/direct-conversations`.
    */
-  private async publishDirectConversationAdded(conversationId: string): Promise<void> {
-    try {
-      for (const personId of await this.conversations.listParticipantIds(conversationId)) {
-        const item = await this.conversations.findDirectConversationItem(conversationId, personId);
-        if (item) {
-          const conversation = DirectConversationListItemResponse.of(item);
-          this.events.publish('conversation.added', { conversation }, [personId]);
-        }
+  private publishMessage(message: TextMessage, isFirstDirect: boolean): Promise<void> {
+    const { conversationId } = message;
+    return this.events.publishAfterCommit(`A Mensagem ${message.id} não foi publicada.`, async () => {
+      const personIds = await this.conversations.listParticipantIds(conversationId);
+      const item = historyItemResponse({ kind: 'text', message });
+      this.events.publish('history.item_added', { conversation_id: conversationId, item }, personIds);
+      if (!isFirstDirect) {
+        return;
       }
-    } catch (error) {
-      this.logger.error(
-        `O conversation.added da Conversa direta ${conversationId} não foi publicado.`,
-        error instanceof Error ? error.stack : undefined,
+      const items = await Promise.all(
+        personIds.map((personId) => this.conversations.findDirectConversationItem(conversationId, personId)),
       );
-    }
+      items.forEach((direct, index) => {
+        if (direct) {
+          const conversation = DirectConversationListItemResponse.of(direct);
+          this.events.publish('conversation.added', { conversation }, [personIds[index]]);
+        }
+      });
+    });
   }
 
   /** As Pessoas dos ids, numa leitura só, pelo id. */
@@ -184,12 +165,12 @@ export class MessagesService {
     message.author = author;
     message.clientMessageId = clientMessageId;
     message.body = body;
-    const recorded = await this.recordMessage(message, isDirect);
+    // Só a Conversa direta precisa da transação, para a conferência da primeira Mensagem.
+    const recorded = isDirect
+      ? await this.recordDirectMessage(message)
+      : { created: await this.messages.insert(message), isFirstDirect: false };
     if (recorded.created) {
-      await this.publishItemAdded(message);
-      if (recorded.isFirstDirect) {
-        await this.publishDirectConversationAdded(conversationId);
-      }
+      await this.publishMessage(message, recorded.isFirstDirect);
       return { message, created: true };
     }
     const existing = await this.messages.findByAuthorAndClientId(author.id, clientMessageId);

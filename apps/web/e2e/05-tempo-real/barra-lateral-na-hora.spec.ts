@@ -1,6 +1,5 @@
 // spec: e2e/plans/05-tempo-real.plan.md
 // seed: e2e/seed.spec.ts
-import type { Browser, Page } from "@playwright/test";
 import {
   channelsSection,
   choosePerson,
@@ -10,7 +9,6 @@ import {
   directHistoryOf,
   expect,
   expectDirectConversation,
-  expectGeral,
   historyOf,
   insertMessage,
   openChannel,
@@ -18,23 +16,10 @@ import {
   openInvite,
   openNewConversation,
   privateChannelLink,
-  realtimeOf,
   searchConversation,
-  signIn,
+  signInWithRealtime,
   test,
-  type TestPerson,
 } from "../fixtures";
-
-/** Entra como a Pessoa num contexto novo e espera a casca com o tempo real pronto. */
-async function signedInWithRealtime(browser: Browser, person: TestPerson): Promise<Page> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const realtime = realtimeOf(page);
-  await signIn(page, person);
-  await expectGeral(page);
-  await realtime;
-  return page;
-}
 
 test.describe("Barra lateral na hora", () => {
   test("o Canal público criado aparece na barra lateral da outra Pessoa", async ({
@@ -43,7 +28,7 @@ test.describe("Barra lateral na hora", () => {
     otherPerson,
     createdChannelName: name,
   }) => {
-    const otherPage = await signedInWithRealtime(browser, otherPerson);
+    const otherPage = await signInWithRealtime(browser, otherPerson);
     const dialog = await openCreateChannel(page);
     await dialog.getByLabel("Nome").fill(name);
 
@@ -66,7 +51,7 @@ test.describe("Barra lateral na hora", () => {
   }) => {
     const channel = await privateChannel([person]);
     await insertMessage(database, { channelId: channel.id, authorId: person.id, body: "Antes do Convite" });
-    const otherPage = await signedInWithRealtime(browser, otherPerson);
+    const otherPage = await signInWithRealtime(browser, otherPerson);
     await openChannel(page, channel);
     const dialog = await openInvite(page, channel);
     await choosePerson(dialog, otherPerson);
@@ -93,7 +78,7 @@ test.describe("Barra lateral na hora", () => {
       const conversation = await directConversation(otherPerson, other);
       await insertMessage(database, { channelId: conversation.id, authorId: otherPerson.id, body: "Oi" });
     }
-    const otherPage = await signedInWithRealtime(browser, otherPerson);
+    const otherPage = await signInWithRealtime(browser, otherPerson);
     const dialog = await openNewConversation(page);
     await (await searchConversation(dialog, otherPerson)).click();
     await expectDirectConversation(page, otherPerson);

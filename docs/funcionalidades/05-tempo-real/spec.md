@@ -382,7 +382,7 @@ validação visual em 1440 × 900, nos temas claro e escuro, comparada com os fr
   Sessão;
 - os cenários de `e2e/02-canais-publicos/` a `e2e/04-conversas-diretas-e-perfis/` e as fixtures
   da web;
-- os testes de unidade de `direct-conversation-order` e `message-time` da web.
+- os testes de unidade de `sidebar-order` (antes `direct-conversation-order`) e `message-time` da web.
 
 ## Fora de escopo
 

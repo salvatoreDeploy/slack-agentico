@@ -12,10 +12,7 @@ export const CHANNELS_KEY = ["channels"] as const;
 /** A lista de Conversas diretas da barra lateral. */
 export const DIRECT_CONVERSATIONS_KEY = ["direct-conversations"] as const;
 
-/**
- * A contagem de Participantes do Canal privado, no cabeçalho. Não tem leitura própria: o dado vem da
- * página e do `conversation.participant_count_changed`.
- */
+/** A contagem de Participantes do Canal privado, no cabeçalho. */
 export function participantCountKey(conversationId: string) {
   return ["participant-count", conversationId] as const;
 }
