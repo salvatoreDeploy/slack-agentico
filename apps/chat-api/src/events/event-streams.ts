@@ -1,6 +1,6 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import type { DurableEvent } from 'chat-events';
-import { RECONNECTION_RETENTION_MS } from './events-rules.js';
+import { RECONNECTION_REDIS_TIMEOUT_MS, RECONNECTION_RETENTION_MS } from './events-rules.js';
 import { REDIS_CLIENT, type RedisClient } from './redis-client.js';
 
 /** O campo da entrada do stream com o envelope do evento, em JSON. */
@@ -18,7 +18,16 @@ export function eventStreamKey(personId: string): string {
  */
 @Injectable()
 export class EventStreams implements OnModuleDestroy {
-  constructor(@Inject(REDIS_CLIENT) private readonly redis: RedisClient) {}
+  /**
+   * O cliente com o `prazo dos eventos de reconexão`, que vale também depois de o comando ir ao
+   * Redis: um Redis que aceita a conexão e não responde faz a gravação e a leitura falharem, em vez
+   * de segurar o envio e o `sync`.
+   */
+  private readonly timed;
+
+  constructor(@Inject(REDIS_CLIENT) private readonly redis: RedisClient) {
+    this.timed = redis.withCommandOptions({ timeout: RECONNECTION_REDIS_TIMEOUT_MS, rejectInFlight: true });
+  }
 
   /**
    * Grava o evento no stream de cada Pessoa, numa pipeline. Na mesma gravação, corta o que passou
@@ -29,7 +38,7 @@ export class EventStreams implements OnModuleDestroy {
     // O `MINID` com só o milissegundo corta as entradas de antes dele.
     const threshold = Date.now() - RECONNECTION_RETENTION_MS;
     const message = { [EVENT_FIELD]: JSON.stringify(event) };
-    const pipeline = this.redis.multi();
+    const pipeline = this.timed.multi();
     for (const personId of personIds) {
       const key = eventStreamKey(personId);
       pipeline.xAdd(key, event.id, message, { TRIM: { strategy: 'MINID', strategyModifier: '~', threshold } });
@@ -43,7 +52,7 @@ export class EventStreams implements OnModuleDestroy {
    * próprio identificador quando nada se perdeu.
    */
   async readFrom(personId: string, fromId: string): Promise<{ id: string; event: DurableEvent }[]> {
-    const entries = (await this.redis.xRange(eventStreamKey(personId), fromId, '+')) ?? [];
+    const entries = (await this.timed.xRange(eventStreamKey(personId), fromId, '+')) ?? [];
     return entries.map(({ id, message }) => ({ id, event: JSON.parse(message[EVENT_FIELD]) as DurableEvent }));
   }
 

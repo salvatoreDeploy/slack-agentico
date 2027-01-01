@@ -7,6 +7,7 @@ import { signedInPerson } from './support/auth-routes.js';
 import { deleteChannel, insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { blockEventStream } from './support/event-stream-rows.js';
+import { startRedisProxy, type RedisProxy } from './support/redis-proxy.js';
 import { sendMessage } from './support/message-routes.js';
 import { connectWithSync, nextEvent } from './support/realtime-client.js';
 import { closeTestDatabase } from './support/test-database.js';
@@ -15,15 +16,20 @@ import { closeTestDatabase } from './support/test-database.js';
 // de antes dela responde `lost` em qualquer teste da mesma aplicação.
 describe('Falha de gravação dos eventos de reconexão (e2e)', () => {
   let app: INestApplication<App>;
+  let redis: RedisProxy;
   const sockets: Socket[] = [];
   const channels: string[] = [];
 
+  // A aplicação fala com o Redis dos testes por um proxy, para o teste poder deixá-lo sem responder.
   beforeAll(async () => {
+    redis = await startRedisProxy(process.env.REDIS_URL ?? '');
+    process.env.REDIS_URL = redis.url;
     app = await createTestApp();
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    redis.unfreeze();
     sockets.splice(0).forEach((socket) => socket.close());
     for (const id of channels.splice(0)) {
       await deleteChannel(id);
@@ -32,6 +38,7 @@ describe('Falha de gravação dos eventos de reconexão (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    await redis.close();
     await closeTestDatabase();
   });
 
@@ -79,6 +86,43 @@ describe('Falha de gravação dos eventos de reconexão (e2e)', () => {
     socket.close();
 
     const { sync } = await connect(bob.token, before.id ?? undefined);
+
+    expect(sync).toEqual<SyncPayload>({ status: 'lost' });
+  });
+
+  it('com o Redis sem responder, o envio responde e o evento chega pelo prazo da gravação', async () => {
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
+    const { id: channelId } = await insertChannel({
+      type: 'private_channel',
+      participants: [alice.person.id, bob.person.id],
+    });
+    channels.push(channelId);
+    const { socket } = await connect(bob.token);
+    redis.freeze();
+    const received = nextEvent(socket);
+
+    await sendMessage(app, alice.token, channelId, 'com o Redis parado').expect(201);
+
+    expect(await received).toMatchObject<Partial<ChatEvent>>({ type: 'history.item_added' });
+  });
+
+  it('com o Redis sem responder, a reconexão responde lost pelo prazo da leitura', async () => {
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
+    const { id: channelId } = await insertChannel({
+      type: 'private_channel',
+      participants: [alice.person.id, bob.person.id],
+    });
+    channels.push(channelId);
+    const { socket } = await connect(bob.token);
+    const first = nextEvent(socket);
+    await sendMessage(app, alice.token, channelId, 'antes de o Redis parar').expect(201);
+    const last = await first;
+    socket.close();
+    redis.freeze();
+
+    const { sync } = await connect(bob.token, last.id ?? undefined);
 
     expect(sync).toEqual<SyncPayload>({ status: 'lost' });
   });

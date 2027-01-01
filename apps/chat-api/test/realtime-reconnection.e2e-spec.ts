@@ -33,7 +33,6 @@ describe('Reconexão do tempo real (e2e)', () => {
     await closeTestDatabase();
   });
 
-  /** Uma Pessoa com Sessão. */
   /** Uma conexão da Sessão e o `sync` dela; o socket é fechado no fim do teste. */
   async function connect(token: string, lastEventId?: string): Promise<{ socket: Socket; sync: SyncPayload }> {
     const synced = await connectWithSync(app, token, { lastEventId });
@@ -46,6 +45,20 @@ describe('Reconexão do tempo real (e2e)', () => {
     const { id } = await insertChannel({ type: 'private_channel', participants: people.map((p) => p.id) });
     channels.push(id);
     return id;
+  }
+
+  /**
+   * O `sync` só com os eventos do Canal: um Canal público criado por outro arquivo de teste, em
+   * paralelo, chega a todas as Pessoas e entraria no `replay`.
+   */
+  function inChannel(sync: SyncPayload, channelId: string): SyncPayload {
+    if (sync.status === 'lost') {
+      return sync;
+    }
+    const events = sync.events.filter(
+      (event) => event.type === 'history.item_added' && event.data.conversation_id === channelId,
+    );
+    return { status: 'replay', events };
   }
 
   /** Envia as Mensagens em ordem e devolve os eventos que chegaram ao socket, um por Mensagem. */
@@ -67,7 +80,7 @@ describe('Reconexão do tempo real (e2e)', () => {
 
     const { sync } = await connect(bob.token, second.id ?? undefined);
 
-    expect(sync).toEqual({ status: 'replay', events: [third] });
+    expect(inChannel(sync, channelId)).toEqual({ status: 'replay', events: [third] });
   });
 
   it('a reconexão com o identificador do último evento traz o replay vazio', async () => {
@@ -80,7 +93,7 @@ describe('Reconexão do tempo real (e2e)', () => {
 
     const { sync } = await connect(bob.token, last.id ?? undefined);
 
-    expect(sync).toEqual<SyncPayload>({ status: 'replay', events: [] });
+    expect(inChannel(sync, channelId)).toEqual<SyncPayload>({ status: 'replay', events: [] });
   });
 
   it('a primeira conexão, sem identificador, responde lost', async () => {
@@ -118,7 +131,7 @@ describe('Reconexão do tempo real (e2e)', () => {
       connect(bob.token, before.id ?? undefined),
     ]);
 
-    expect(inAlice.sync).toEqual(inBob.sync);
-    expect(inBob.sync).toEqual({ status: 'replay', events: [after] });
+    expect(inChannel(inAlice.sync, channelId)).toEqual(inChannel(inBob.sync, channelId));
+    expect(inChannel(inBob.sync, channelId)).toEqual({ status: 'replay', events: [after] });
   });
 });
