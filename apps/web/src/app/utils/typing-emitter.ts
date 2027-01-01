@@ -17,7 +17,7 @@ export class TypingEmitter {
   /** O texto do campo mudou. */
   changed(text: string, now: number): TypingSignal {
     if (text.trim() === "") {
-      return this.stop();
+      return this.stopped();
     }
     if (this.lastTypingAt !== null && now - this.lastTypingAt < TYPING_INTERVAL_MS) {
       return null;
@@ -26,17 +26,8 @@ export class TypingEmitter {
     return "typing";
   }
 
-  /** A Mensagem foi enviada. */
-  sent(): TypingSignal {
-    return this.stop();
-  }
-
-  /** A Pessoa saiu da Conversa. */
-  left(): TypingSignal {
-    return this.stop();
-  }
-
-  private stop(): TypingSignal {
+  /** A Mensagem foi enviada, ou a Pessoa saiu da Conversa. */
+  stopped(): TypingSignal {
     if (this.lastTypingAt === null) {
       return null;
     }

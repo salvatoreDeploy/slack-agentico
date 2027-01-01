@@ -1,11 +1,10 @@
 "use client";
 
 import { SendHorizontal } from "lucide-react";
-import { useEffect, useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
+import { useTypingSignals } from "../hooks/use-typing";
 import { cn } from "../utils/cn";
 import { countGraphemes } from "../utils/graphemes";
-import { TypingEmitter, type TypingSignal } from "../utils/typing-emitter";
-import { useRealtime } from "./realtime-provider";
 
 /** O id do campo de Mensagem, para quem precisa levar o foco a ele, como o modo de criação do Convite. */
 export const MESSAGE_COMPOSER_ID = "message-composer";
@@ -29,32 +28,12 @@ interface MessageComposerProps {
 /**
  * O composer da Conversa (design system, "MessageComposer"): Enter envia e Shift+Enter quebra a
  * linha. O contador aparece perto do `tamanho da Mensagem` e, acima dele, bloqueia o envio. Um
- * texto vazio depois do corte das pontas não envia. O texto, o envio e a saída da Conversa emitem o
- * Aviso de digitando, pelo `TypingEmitter` (spec da F05, "Aviso de digitando").
+ * texto vazio depois do corte das pontas não envia. O texto e o envio emitem o Aviso de digitando,
+ * pelo `useTypingSignals`.
  */
 export function MessageComposer({ conversationId, placeholder, onSend, inputRef }: MessageComposerProps) {
   const [body, setBody] = useState("");
-  const { emitTyping, emitTypingStopped } = useRealtime();
-  // Uma instância por campo: o `left` da troca de Conversa zera o estado dela.
-  const [typing] = useState(() => new TypingEmitter());
-
-  function signal(emitted: TypingSignal) {
-    if (emitted === "typing") {
-      emitTyping(conversationId);
-    } else if (emitted === "typing_stopped") {
-      emitTypingStopped(conversationId);
-    }
-  }
-
-  // Sair da Conversa, pela troca do campo ou pela desmontagem, encerra o aviso.
-  useEffect(
-    () => () => {
-      if (typing.left() === "typing_stopped") {
-        emitTypingStopped(conversationId);
-      }
-    },
-    [typing, conversationId, emitTypingStopped],
-  );
+  const typing = useTypingSignals(conversationId);
   const trimmed = body.trim();
   // O tamanho em UTF-16 nunca é menor que o número de grafemas: abaixo do limiar, a contagem não
   // muda nada na tela e é dispensada a cada tecla.
@@ -70,7 +49,7 @@ export function MessageComposer({ conversationId, placeholder, onSend, inputRef 
     }
     onSend(trimmed);
     setBody("");
-    signal(typing.sent());
+    typing.sent();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -91,7 +70,7 @@ export function MessageComposer({ conversationId, placeholder, onSend, inputRef 
           value={body}
           onChange={(event) => {
             setBody(event.target.value);
-            signal(typing.changed(event.target.value, Date.now()));
+            typing.changed(event.target.value);
           }}
           onKeyDown={handleKeyDown}
           className="field-sizing-content max-h-60 min-h-10 resize-none bg-transparent px-3 pt-3 pb-1 text-body text-fg placeholder:text-fg-muted focus-visible:outline-none"

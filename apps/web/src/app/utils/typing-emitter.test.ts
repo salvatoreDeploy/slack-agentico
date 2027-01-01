@@ -30,25 +30,23 @@ describe("TypingEmitter", () => {
     expect(emitter.changed("", 0)).toBeNull();
   });
 
-  it("pede typing_stopped ao enviar e ao sair da Conversa depois de um typing", () => {
-    const sentEmitter = new TypingEmitter();
-    const leftEmitter = new TypingEmitter();
-    sentEmitter.changed("oi", 0);
-    leftEmitter.changed("oi", 0);
+  it("pede typing_stopped ao enviar ou sair da Conversa depois de um typing", () => {
+    const emitter = new TypingEmitter();
+    emitter.changed("oi", 0);
 
-    expect([sentEmitter.sent(), leftEmitter.left()]).toEqual(["typing_stopped", "typing_stopped"]);
+    expect(emitter.stopped()).toBe("typing_stopped");
   });
 
   it("não pede nada ao enviar ou sair sem typing antes", () => {
     const emitter = new TypingEmitter();
 
-    expect([emitter.sent(), emitter.left()]).toEqual([null, null]);
+    expect(emitter.stopped()).toBeNull();
   });
 
   it("volta a pedir typing logo depois de um envio", () => {
     const emitter = new TypingEmitter();
     emitter.changed("oi", 0);
-    emitter.sent();
+    emitter.stopped();
 
     expect(emitter.changed("e", 100)).toBe("typing");
   });

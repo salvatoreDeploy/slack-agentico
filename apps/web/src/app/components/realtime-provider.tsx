@@ -51,9 +51,7 @@ interface RealtimeActions {
    * Emite o Aviso de digitando da Conversa (spec da F05, "Aviso de digitando"). Com a conexão caída,
    * a emissão se perde, em vez de chegar velha na reconexão.
    */
-  emitTyping: (conversationId: string) => void;
-  /** Emite o fim do Aviso de digitando da Conversa, como o `emitTyping`. */
-  emitTypingStopped: (conversationId: string) => void;
+  emitTyping: (name: keyof ClientEvents, conversationId: string) => void;
 }
 
 const RealtimeContext = createContext<RealtimeActions | null>(null);
@@ -74,27 +72,27 @@ function goToExpiredSession(): void {
 function mutateTyping(
   mutate: ScopedMutator,
   conversationId: string,
-  change: (list: TypingEntry[]) => TypingEntry[],
+  change: (list: TypingEntry[] | undefined) => TypingEntry[] | undefined,
 ): void {
-  void mutate<TypingEntry[]>(typingKey(conversationId), (list) => change(list ?? []), { revalidate: false });
+  void mutate<TypingEntry[]>(typingKey(conversationId), change, { revalidate: false });
 }
 
 /** Aplica um evento ao cache do SWR, sem nova leitura. */
 function applyEvent(mutate: ScopedMutator, event: ChatEvent): void {
   if (event.type === "typing.started") {
     const { conversation_id, person } = event.data;
-    mutateTyping(mutate, conversation_id, (list) => withTyping(list, person, Date.now()));
+    mutateTyping(mutate, conversation_id, (list) => withTyping(list ?? [], person, Date.now()));
   } else if (event.type === "typing.stopped") {
     const { conversation_id, person_id } = event.data;
-    mutateTyping(mutate, conversation_id, (list) => withoutTyping(list, person_id));
+    mutateTyping(mutate, conversation_id, (list) => list && withoutTyping(list, person_id));
   } else if (event.type === "history.item_added") {
     const { conversation_id, item } = event.data;
     void mutate<HistoryPage[]>(historyCacheKey(conversation_id), (pages) => withConfirmed(pages, item), {
       revalidate: false,
     });
-    // A Mensagem de quem escrevia encerra o aviso dela.
+    // A Mensagem de quem escrevia encerra o aviso dela; sem aviso guardado, nada é gravado.
     if (item.kind === "text") {
-      mutateTyping(mutate, conversation_id, (list) => withoutTyping(list, item.author.id));
+      mutateTyping(mutate, conversation_id, (list) => list && withoutTyping(list, item.author.id));
     }
   } else if (event.type === "conversation.added") {
     // A lista fica como está se ainda não está no cache: a barra lateral a grava ao montar.
@@ -191,9 +189,7 @@ export function RealtimeProvider({ url, children }: { url: string; children: Rea
         lostListeners.current.add(listener);
         return () => lostListeners.current.delete(listener);
       },
-      emitTyping: (conversationId) => socketRef.current?.volatile.emit("typing", { conversation_id: conversationId }),
-      emitTypingStopped: (conversationId) =>
-        socketRef.current?.volatile.emit("typing_stopped", { conversation_id: conversationId }),
+      emitTyping: (name, conversationId) => socketRef.current?.volatile.emit(name, { conversation_id: conversationId }),
     }),
     [],
   );
