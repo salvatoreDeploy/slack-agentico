@@ -30,7 +30,7 @@ export function useConversationHistory(conversationId: string, initialPage: Hist
     },
     { fallbackData: [initialPage], revalidateFirstPage: false },
   );
-  const { mutate, setSize } = response;
+  const { mutate } = response;
   const seed = useCallback(
     (page: HistoryPage) => void mutate((current) => withServerPage(current, page), { revalidate: false }),
     [mutate],
@@ -40,18 +40,19 @@ export function useConversationHistory(conversationId: string, initialPage: Hist
   useEffect(
     () =>
       onLost(() => {
-        // Numa falha da leitura, o Histórico fica como está.
+        // Numa falha da leitura, o Histórico fica como está. As páginas anteriores saem só dos dados,
+        // sem o `setSize`, que os montaria de novo pelo cache de cada página, sem os itens do tempo
+        // real, e pediria outra leitura; uma página que faltar vem na próxima revalidação.
         void listHistoryPage(conversationId, null, returnPath)
           .then((result) => {
             if (result.status !== "ok") {
               return;
             }
-            void setSize(1);
             void mutate((current) => withServerPage(current?.slice(0, 1), result), { revalidate: false });
           })
           .catch(() => undefined);
       }),
-    [onLost, conversationId, returnPath, mutate, setSize],
+    [onLost, conversationId, returnPath, mutate],
   );
   return response;
 }

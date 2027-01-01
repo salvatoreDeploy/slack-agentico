@@ -106,8 +106,11 @@ services:
 
   redis:
     # Os eventos de reconexão do WebSocket, um stream por Pessoa (LLD, "Eventos por pessoa (Redis)").
-    # Sem volume: os eventos só valem pela retenção de 5 minutos.
+    # Sem volume e sem persistência: os eventos só valem pela retenção de 5 minutos, e um Redis que
+    # reinicia volta vazio, o que a reconexão responde com `lost`, em vez de voltar de um snapshot
+    # antigo, sem os eventos gravados depois dele.
     image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
       - "6379:6379"
     healthcheck:
