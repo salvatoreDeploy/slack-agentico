@@ -4,9 +4,11 @@ import type { ChatEvent, ConnectionRefusal, EventName } from "chat-events";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
 import { useSWRConfig } from "swr";
+import type { Channel, DirectConversationListItem } from "../services/chat-api";
 import { withConfirmed, type HistoryPage } from "../utils/history-merge";
 import { expiredSessionPath } from "../utils/return-path";
-import { historyCacheKey } from "../utils/swr-keys";
+import { withChannel, withDirectConversation } from "../utils/sidebar-order";
+import { CHANNELS_KEY, DIRECT_CONVERSATIONS_KEY, historyCacheKey, participantCountKey } from "../utils/swr-keys";
 
 /** O nome em que todo evento do tempo real chega (LLD, "Tempo real"). */
 const EVENT_NAME: EventName = "event";
@@ -32,7 +34,8 @@ function goToExpiredSession(): void {
 
 /**
  * A conexão do tempo real da casca: abre o WebSocket direto na API do chat, com o cookie de sessão,
- * e aplica cada evento ao cache do SWR, sem nova leitura (spec da F05, "BFF e telas"). O
+ * e aplica cada evento ao cache do SWR, sem nova leitura (spec da F05, "BFF e telas"): a Mensagem e o
+ * Aviso no Histórico, a Conversa nova na barra lateral e a contagem de Participantes. O
  * `session.ended` e a conexão recusada com `unauthenticated` levam a Entrar ("Fim da Sessão"). Fica
  * dentro do `SwrProvider`, para escrever no cache da casca, e fecha a conexão quando a casca sai.
  */
@@ -49,6 +52,23 @@ export function RealtimeProvider({ url, children }: { url: string; children: Rea
         void mutate<HistoryPage[]>(historyCacheKey(conversation_id), (pages) => withConfirmed(pages, item), {
           revalidate: false,
         });
+      } else if (event.type === "conversation.added") {
+        // A lista fica como está se ainda não está no cache: a barra lateral a grava ao montar.
+        const { conversation } = event.data;
+        if ("type" in conversation) {
+          void mutate<Channel[]>(CHANNELS_KEY, (list) => list && withChannel(list, conversation), {
+            revalidate: false,
+          });
+        } else {
+          void mutate<DirectConversationListItem[]>(
+            DIRECT_CONVERSATIONS_KEY,
+            (list) => list && withDirectConversation(list, conversation),
+            { revalidate: false },
+          );
+        }
+      } else if (event.type === "conversation.participant_count_changed") {
+        const { conversation_id, participant_count } = event.data;
+        void mutate(participantCountKey(conversation_id), participant_count, { revalidate: false });
       } else if (event.type === "session.ended") {
         goToExpiredSession();
       }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DirectConversationListItem } from "../services/chat-api";
-import { withOpenConversation } from "./direct-conversation-order";
+import { withOpenConversation } from "./sidebar-order";
 
 function item(id: string, name: string | null, username = name?.toLowerCase() ?? "", isSelf = false): DirectConversationListItem {
   return { id, is_self: isSelf, counterpart: name === null ? null : { id: `p-${id}`, name, username } };

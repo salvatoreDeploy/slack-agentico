@@ -46,6 +46,23 @@ describe('GET /v1/channels (e2e)', () => {
     });
   });
 
+  it('ordena os nomes byte a byte, o hífen antes dos dígitos e estes antes das letras', async () => {
+    const person = await createPerson(app);
+    const token = await login(app, person);
+    const tag = `ordem${randomUUID().slice(0, 8)}`;
+    // Os mesmos nomes do teste da ordem na web (src/app/utils/sidebar-order.test.ts).
+    for (const suffix of ['a', '2', '-b']) {
+      await insertChannel({ name: `${tag}${suffix}`, participants: [person.id] });
+    }
+
+    const response = await request(app.getHttpServer())
+      .get('/v1/channels')
+      .set('Cookie', sessionCookie(token));
+
+    const names = (response.body as { channels: { name: string }[] }).channels.map((c) => c.name);
+    expect(names.filter((name) => name.startsWith(tag))).toEqual([`${tag}-b`, `${tag}2`, `${tag}a`]);
+  });
+
   it('responde 401 sem Sessão', async () => {
     const response = await request(app.getHttpServer()).get('/v1/channels');
 

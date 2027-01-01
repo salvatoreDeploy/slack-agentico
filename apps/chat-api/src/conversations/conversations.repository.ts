@@ -22,6 +22,12 @@ export interface ConversationView extends ConversationWithCount {
   counterpart: Participant | null;
 }
 
+/** Se a Conversa aceita a Mensagem e se é direta, para o envio. */
+export interface SendState {
+  closed: boolean;
+  isDirect: boolean;
+}
+
 /** Uma Conversa direta da barra lateral: o id e a outra Pessoa, como a leitura da Conversa as mostra. */
 export interface DirectConversationItem {
   id: string;
@@ -44,14 +50,18 @@ export class ConversationsRepository {
     return this.txHost.tx.getRepository(Conversation);
   }
 
-  /** Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome. */
+  /**
+   * Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome byte a byte
+   * (`COLLATE "C"`): a web acha a mesma posição para o Canal que chega pelo tempo real, em qualquer
+   * ambiente (LLD, "Índice das rotas").
+   */
   listChannelsOf(personId: string): Promise<Conversation[]> {
     return this.conversations
       .createQueryBuilder('conversation')
       .innerJoin('participations', 'participation', 'participation.conversation_id = conversation.id')
       .where('participation.person_id = :personId', { personId })
       .andWhere('conversation.type IN (:...types)', { types: CHANNEL_TYPES })
-      .orderBy('conversation.name', 'ASC')
+      .orderBy('conversation.name COLLATE "C"', 'ASC')
       .getMany();
   }
 
@@ -111,13 +121,15 @@ export class ConversationsRepository {
   }
 
   /**
-   * Se a Conversa de que a Pessoa participa está encerrada; `null` sem participação. Encerrada é a
-   * Conversa direta cuja outra Pessoa do `direct_key` não existe mais. Na Conversa consigo mesma, a
-   * outra Pessoa é quem pede, que existe (spec da F04, "Outra Pessoa e encerramento").
+   * Se a Conversa de que a Pessoa participa está encerrada e se é direta; `null` sem participação.
+   * Encerrada é a Conversa direta cuja outra Pessoa do `direct_key` não existe mais. Na Conversa
+   * consigo mesma, a outra Pessoa é quem pede, que existe (spec da F04, "Outra Pessoa e
+   * encerramento").
    */
-  async findSendState(conversationId: string, personId: string): Promise<{ closed: boolean } | null> {
-    const rows: { closed: boolean }[] = await this.txHost.tx.query(
-      `SELECT conversation.direct_key IS NOT NULL AND NOT EXISTS (
+  async findSendState(conversationId: string, personId: string): Promise<SendState | null> {
+    const rows: { closed: boolean; is_direct: boolean }[] = await this.txHost.tx.query(
+      `SELECT conversation.direct_key IS NOT NULL AS is_direct,
+              conversation.direct_key IS NOT NULL AND NOT EXISTS (
                 SELECT 1 FROM people other
                 WHERE other.id = (
                   CASE WHEN split_part(conversation.direct_key, ':', 1) = $2::text
@@ -132,7 +144,7 @@ export class ConversationsRepository {
        WHERE conversation.id = $1`,
       [conversationId, personId],
     );
-    return rows[0] ?? null;
+    return rows[0] ? { closed: rows[0].closed, isDirect: rows[0].is_direct } : null;
   }
 
   /** O tipo da Conversa, se a Pessoa participa dela; senão, `null`. */
@@ -258,7 +270,24 @@ export class ConversationsRepository {
    * sem ela. A ordem: a Conversa consigo mesma, depois as outras pelo nome e o @usuário da outra
    * Pessoa, e as encerradas por último. O Aviso no histórico não conta como Mensagem.
    */
-  async listDirectConversationsOf(personId: string): Promise<DirectConversationItem[]> {
+  listDirectConversationsOf(personId: string): Promise<DirectConversationItem[]> {
+    return this.queryDirectConversationsOf(personId, null);
+  }
+
+  /**
+   * A linha da Conversa direta na lista da barra lateral da Pessoa, como ela a vê; `null` se a
+   * Pessoa não participa dela ou se ela ainda não tem Mensagem.
+   */
+  async findDirectConversationItem(conversationId: string, personId: string): Promise<DirectConversationItem | null> {
+    const [item] = await this.queryDirectConversationsOf(personId, conversationId);
+    return item ?? null;
+  }
+
+  /** A consulta da lista de Conversas diretas, de todas ou só da Conversa `conversationId`. */
+  private async queryDirectConversationsOf(
+    personId: string,
+    conversationId: string | null,
+  ): Promise<DirectConversationItem[]> {
     const rows: {
       id: string;
       is_self: boolean;
@@ -279,12 +308,13 @@ export class ConversationsRepository {
          END
        )::uuid
        WHERE conversation.type = 'direct_conversation'
+         AND ($2::uuid IS NULL OR conversation.id = $2)
          AND EXISTS (
            SELECT 1 FROM messages message
            WHERE message.conversation_id = conversation.id AND message.kind = 'text'
          )
        ORDER BY is_self DESC, other.name IS NULL, other.name, other.username`,
-      [personId],
+      [personId, conversationId],
     );
     return rows.map((row) => ({
       id: row.id,

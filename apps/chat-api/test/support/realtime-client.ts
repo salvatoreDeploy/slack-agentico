@@ -45,17 +45,28 @@ export async function connectSocket(
 }
 
 /** O próximo evento do protocolo que chega no socket; falha se nada chega no prazo. */
-export function nextEvent(socket: Socket): Promise<ChatEvent> {
+export async function nextEvent(socket: Socket): Promise<ChatEvent> {
+  const [event] = await nextEvents(socket, 1);
+  return event;
+}
+
+/** Os próximos `count` eventos do protocolo, na ordem de chegada; falha se não chegam no prazo. */
+export function nextEvents(socket: Socket, count: number): Promise<ChatEvent[]> {
   return new Promise((resolve, reject) => {
+    const events: ChatEvent[] = [];
     const timer = setTimeout(() => {
       socket.off(EVENT_NAME, onEvent);
-      reject(new Error(`nenhum evento chegou em ${WAIT_MS} ms`));
+      reject(new Error(`chegaram ${events.length} de ${count} eventos em ${WAIT_MS} ms`));
     }, WAIT_MS);
     function onEvent(event: ChatEvent) {
-      clearTimeout(timer);
-      resolve(event);
+      events.push(event);
+      if (events.length === count) {
+        clearTimeout(timer);
+        socket.off(EVENT_NAME, onEvent);
+        resolve(events);
+      }
     }
-    socket.once(EVENT_NAME, onEvent);
+    socket.on(EVENT_NAME, onEvent);
   });
 }
 

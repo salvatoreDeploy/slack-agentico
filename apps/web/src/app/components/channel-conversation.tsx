@@ -11,7 +11,6 @@ import { DayDivider } from "./day-divider";
 import { InviteNoticeItem } from "./invite-notice-item";
 import { MessageComposer } from "./message-composer";
 import { MessageItem } from "./message-item";
-import { useIsUnlistedDirectConversation } from "./open-direct-conversation-context";
 
 interface ChannelConversationProps {
   conversationId: string;
@@ -55,8 +54,6 @@ export function ChannelConversation({
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const isClient = useIsClient();
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  // A primeira Mensagem da Conversa direta que a barra lateral ainda não lista revalida a casca.
-  const revalidateSidebar = useIsUnlistedDirectConversation(conversationId);
 
   const { data: pages = [initialPage], mutate } = useConversationHistory(conversationId, initialPage, returnPath);
 
@@ -69,13 +66,9 @@ export function ChannelConversation({
   /** Chama a Server Action com o `client_message_id` da Mensagem: a nova tentativa não duplica. */
   const deliver = useCallback(
     async (message: Message) => {
-      const result = await sendMessage(
-        conversationId,
-        message.client_message_id,
-        message.body,
-        returnPath,
-        revalidateSidebar,
-      ).catch(() => ({ status: "failed" }) as const);
+      const result = await sendMessage(conversationId, message.client_message_id, message.body, returnPath).catch(
+        () => ({ status: "failed" }) as const,
+      );
       if (result.status !== "sent") {
         setStatus(message, "failed");
         return;
@@ -83,7 +76,7 @@ export function ChannelConversation({
       void mutate((current) => withConfirmed(current, result.message), { revalidate: false });
       setPending((current) => current.filter((item) => item.message.client_message_id !== message.client_message_id));
     },
-    [conversationId, returnPath, revalidateSidebar, setStatus, mutate],
+    [conversationId, returnPath, setStatus, mutate],
   );
 
   function send(body: string) {

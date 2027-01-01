@@ -1,6 +1,8 @@
+import { Transactional } from '@nestjs-cls/transactional';
 import { Injectable, Logger } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import { ValidationFailedError } from '../common/errors/validation-failed.error.js';
+import { DirectConversationListItemResponse } from '../conversations/conversations.dto.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { countGraphemes } from '../common/text/graphemes.js';
 import { EventsService } from '../events/events.service.js';
@@ -89,9 +91,9 @@ export class MessagesService {
   }
 
   /**
-   * Publica a Mensagem gravada aos Participantes da Conversa, na forma da resposta REST. A gravação
-   * não abre transação, então publica logo depois do insert (ADR 0027). Uma falha aqui fica no log e
-   * não muda a resposta: a Mensagem já está gravada, e a repetição do envio não publicaria de novo.
+   * Publica a Mensagem gravada aos Participantes da Conversa, na forma da resposta REST, depois da
+   * transação do envio (ADR 0027). Uma falha aqui fica no log e não muda a resposta: a Mensagem já
+   * está gravada, e a repetição do envio não publicaria de novo.
    */
   private async publishItemAdded(message: TextMessage): Promise<void> {
     try {
@@ -101,6 +103,47 @@ export class MessagesService {
     } catch (error) {
       this.logger.error(
         `O history.item_added da Mensagem ${message.id} não foi publicado.`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
+  /**
+   * Grava a Mensagem e, na Conversa direta, confere na mesma transação se ela é a primeira do tipo
+   * `text` (spec da F05, "Eventos"). Cada transação enxerga ao menos a própria Mensagem: duas
+   * primeiras simultâneas podem publicar duas vezes, e nenhuma fica sem. A repetição do
+   * `client_message_id` não grava nem confere nada.
+   */
+  @Transactional()
+  private async recordMessage(
+    message: TextMessage,
+    isDirect: boolean,
+  ): Promise<{ created: boolean; isFirstDirect: boolean }> {
+    if (!(await this.messages.insert(message))) {
+      return { created: false, isFirstDirect: false };
+    }
+    const isFirstDirect = isDirect && (await this.messages.isOnlyTextMessage(message.conversationId, message.id));
+    return { created: true, isFirstDirect };
+  }
+
+  /**
+   * Publica a Conversa direta a cada Participante, que a vê pela primeira vez na barra lateral. O
+   * `counterpart` e o `is_self` mudam conforme quem recebe, então cada um recebe um evento próprio,
+   * na forma do item de `GET /v1/direct-conversations`. Uma falha fica no log, como no
+   * `history.item_added`.
+   */
+  private async publishDirectConversationAdded(conversationId: string): Promise<void> {
+    try {
+      for (const personId of await this.conversations.listParticipantIds(conversationId)) {
+        const item = await this.conversations.findDirectConversationItem(conversationId, personId);
+        if (item) {
+          const conversation = DirectConversationListItemResponse.of(item);
+          this.events.publish('conversation.added', { conversation }, [personId]);
+        }
+      }
+    } catch (error) {
+      this.logger.error(
+        `O conversation.added da Conversa direta ${conversationId} não foi publicado.`,
         error instanceof Error ? error.stack : undefined,
       );
     }
@@ -133,7 +176,7 @@ export class MessagesService {
         { field: 'body', message: `A Mensagem tem de 1 a ${MESSAGE_MAX_LENGTH} caracteres.` },
       ]);
     }
-    await this.conversations.assertCanSend(conversationId, author.id);
+    const { isDirect } = await this.conversations.assertCanSend(conversationId, author.id);
     const message = new Message() as TextMessage;
     message.id = uuidv7();
     message.conversationId = conversationId;
@@ -141,8 +184,12 @@ export class MessagesService {
     message.author = author;
     message.clientMessageId = clientMessageId;
     message.body = body;
-    if (await this.messages.insert(message)) {
+    const recorded = await this.recordMessage(message, isDirect);
+    if (recorded.created) {
       await this.publishItemAdded(message);
+      if (recorded.isFirstDirect) {
+        await this.publishDirectConversationAdded(conversationId);
+      }
       return { message, created: true };
     }
     const existing = await this.messages.findByAuthorAndClientId(author.id, clientMessageId);

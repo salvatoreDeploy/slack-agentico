@@ -1,8 +1,9 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { v7 as uuidv7 } from 'uuid';
 import { FieldError, ValidationFailedError } from '../common/errors/validation-failed.error.js';
+import { EventsService } from '../events/events.service.js';
 import { countGraphemes } from '../common/text/graphemes.js';
 import {
   CHANNEL_DESCRIPTION_MAX_LENGTH,
@@ -18,6 +19,7 @@ import {
   ConversationNotPrivateError,
   PersonNotFoundError,
 } from './conversations.errors.js';
+import { ChannelResponse } from './conversations.dto.js';
 import {
   ConversationsRepository,
   type ConversationView,
@@ -28,7 +30,12 @@ import {
 
 @Injectable()
 export class ConversationsService {
-  constructor(private readonly conversations: ConversationsRepository) {}
+  private readonly logger = new Logger(ConversationsService.name);
+
+  constructor(
+    private readonly conversations: ConversationsRepository,
+    private readonly events: EventsService,
+  ) {}
 
   /** Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome. */
   listChannels(personId: string): Promise<Conversation[]> {
@@ -44,7 +51,7 @@ export class ConversationsService {
    * Cria o Canal com o nome normalizado e a descrição tratada (spec da F02, "Nome do Canal"). A
    * entrada é conferida antes de abrir a transação, para o 400 não ocupar uma conexão.
    */
-  createChannel(
+  async createChannel(
     personId: string,
     rawName: string,
     rawDescription?: string | null,
@@ -68,7 +75,26 @@ export class ConversationsService {
     if (errors.length > 0) {
       throw new ValidationFailedError(errors);
     }
-    return this.insertChannel(personId, name, description, type);
+    const channel = await this.insertChannel(personId, name, description, type);
+    await this.publishChannelAdded(channel);
+    return channel;
+  }
+
+  /**
+   * Publica o Canal criado a quem passa a vê-lo na barra lateral, os Participantes dele: no público,
+   * todas as Pessoas, que entram pela participação automática; no privado, quem criou. Roda depois
+   * da transação (ADR 0027), e uma falha fica no log sem mudar a resposta: o Canal já está gravado.
+   */
+  private async publishChannelAdded(channel: Conversation): Promise<void> {
+    try {
+      const personIds = await this.conversations.listParticipantIds(channel.id);
+      this.events.publish('conversation.added', { conversation: ChannelResponse.of(channel) }, personIds);
+    } catch (error) {
+      this.logger.error(
+        `O conversation.added do Canal ${channel.id} não foi publicado.`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   /**
@@ -186,9 +212,10 @@ export class ConversationsService {
 
   /**
    * Confere que a Pessoa pode enviar Mensagem na Conversa: ela participa (senão, o mesmo erro da
-   * Conversa inexistente, antes de revelar o encerramento) e a Conversa não está encerrada.
+   * Conversa inexistente, antes de revelar o encerramento) e a Conversa não está encerrada. Devolve
+   * se a Conversa é direta, para o envio saber se confere a primeira Mensagem.
    */
-  async assertCanSend(id: string, personId: string): Promise<void> {
+  async assertCanSend(id: string, personId: string): Promise<{ isDirect: boolean }> {
     const state = isUUID(id) ? await this.conversations.findSendState(id, personId) : null;
     if (!state) {
       throw new ConversationNotFoundError();
@@ -196,6 +223,15 @@ export class ConversationsService {
     if (state.closed) {
       throw new ConversationClosedError();
     }
+    return { isDirect: state.isDirect };
+  }
+
+  /**
+   * A Conversa direta como a Pessoa a vê na lista da barra lateral, para quem a publica a ela;
+   * `null` se ela não participa ou se a Conversa ainda não tem Mensagem. Não confere acesso.
+   */
+  findDirectConversationItem(id: string, personId: string): Promise<DirectConversationItem | null> {
+    return this.conversations.findDirectConversationItem(id, personId);
   }
 
   /**

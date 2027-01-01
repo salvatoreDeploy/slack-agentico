@@ -20,18 +20,3 @@ export function compareDirectConversations(a: DirectConversationListItem, b: Dir
     NAME_COLLATOR.compare(a.counterpart.username, b.counterpart.username)
   );
 }
-
-/**
- * A lista com a Conversa aberta na posição da ordem, se ela ainda não está nela. A lista da API já
- * vem ordenada e não é reordenada: a Conversa entra antes da primeira que vem depois dela.
- */
-export function withOpenConversation(
-  list: DirectConversationListItem[],
-  open: DirectConversationListItem | null,
-): DirectConversationListItem[] {
-  if (!open || list.some((item) => item.id === open.id)) {
-    return list;
-  }
-  const index = list.findIndex((item) => compareDirectConversations(open, item) < 0);
-  return index === -1 ? [...list, open] : [...list.slice(0, index), open, ...list.slice(index)];
-}

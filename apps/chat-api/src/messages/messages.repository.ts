@@ -52,6 +52,21 @@ export class MessagesRepository {
     return (await this.messages.findOneByOrFail({ authorPersonId, clientMessageId })) as TextMessage;
   }
 
+  /**
+   * Se a Mensagem é a única do tipo `text` da Conversa, como a transação de quem chama a vê: a
+   * primeira Mensagem de uma Conversa direta (spec da F05, "Eventos").
+   */
+  async isOnlyTextMessage(conversationId: string, messageId: string): Promise<boolean> {
+    const rows: { only: boolean }[] = await this.txHost.tx.query(
+      `SELECT NOT EXISTS (
+         SELECT 1 FROM messages
+         WHERE conversation_id = $1 AND kind = 'text' AND id <> $2
+       ) AS only`,
+      [conversationId, messageId],
+    );
+    return rows[0].only;
+  }
+
   /** Grava o Aviso no histórico. O TypeORM devolve as datas que o banco gera na própria entidade. */
   async insertNotice(notice: Message): Promise<void> {
     await this.messages.insert(notice);
