@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import type { ChatEvent, EventName, HandshakeAuth, SyncName, SyncPayload } from 'chat-events';
+import type { ChatEvent, ClientEvents, EventName, HandshakeAuth, SyncName, SyncPayload } from 'chat-events';
 import { io, Socket } from 'socket.io-client';
 import { sessionCookie } from './auth-routes.js';
 import { TEST_WEB_ORIGIN } from './test-web-origin.js';
@@ -122,4 +122,16 @@ export function serverDisconnect(socket: Socket): Promise<void> {
     }
     socket.once('disconnect', onDisconnect);
   });
+}
+
+/**
+ * Emite um evento do cliente e espera a confirmação do servidor, que chega depois de ele repassar
+ * ou ignorar a emissão: um evento que chega em seguida prova o que a emissão não entregou.
+ */
+export function emitWithAck<TName extends keyof ClientEvents>(
+  socket: Socket,
+  name: TName,
+  payload: Parameters<ClientEvents[TName]>[0],
+): Promise<void> {
+  return socket.timeout(WAIT_MS).emitWithAck(name, payload);
 }

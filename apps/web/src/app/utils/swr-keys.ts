@@ -24,6 +24,14 @@ export function isParticipantCountKey(key: unknown): boolean {
   return Array.isArray(key) && key[0] === PARTICIPANT_COUNT;
 }
 
+/**
+ * Os Avisos de digitando de uma Conversa, que só os eventos escrevem: sem leitura no servidor e fora
+ * da revalidação do `lost` (LLD, "Leituras e tempo real").
+ */
+export function typingKey(conversationId: string) {
+  return ["typing", conversationId] as const;
+}
+
 /** Uma página do Histórico de uma Conversa: a mais recente sem `before`, ou a anterior a esse id. */
 export function historyPageKey(conversationId: string, before: string | null) {
   return ["history", conversationId, before] as const;

@@ -33,7 +33,6 @@ describe('Barra lateral e Convite no tempo real (e2e)', () => {
     await closeTestDatabase();
   });
 
-  /** Uma Pessoa com Sessão. */
   /** Uma conexão da Sessão, fechada no fim do teste. */
   async function connect(token: string): Promise<Socket> {
     const socket = await connectSocket(app, token);
