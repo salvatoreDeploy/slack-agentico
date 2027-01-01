@@ -42,17 +42,33 @@ export function withConfirmed(pages: HistoryPage[] | undefined, item: HistoryIte
 /**
  * Põe uma leitura nova do servidor no lugar da página mais recente do cache (spec da F05, "BFF e
  * telas"). Ficam os itens do cache mais novos que a leitura, confirmados depois que ela foi feita, e
- * as páginas anteriores, como estão.
+ * as páginas anteriores, como estão. Com páginas anteriores no cache, ficam também os itens da mais
+ * recente anteriores à leitura: sem eles, a próxima página do cache começaria depois de um buraco.
  */
 export function withServerPage(pages: HistoryPage[] | undefined, serverPage: HistoryPage): HistoryPage[] {
   if (!pages?.length) {
     return [serverPage];
   }
   const [newest, ...older] = pages;
+  const serverOldest = serverPage.messages[0]?.id;
   const serverNewest = serverPage.messages.at(-1)?.id;
   const confirmedLater = newest.messages.filter(({ id }) => serverNewest === undefined || id > serverNewest);
-  const merged = { ...serverPage, messages: [...serverPage.messages, ...confirmedLater] };
+  const beforeRead =
+    older.length > 0 && serverOldest !== undefined ? newest.messages.filter(({ id }) => id < serverOldest) : [];
+  const merged = { ...serverPage, messages: [...beforeRead, ...serverPage.messages, ...confirmedLater] };
   return [merged, ...older];
+}
+
+/**
+ * Acrescenta a página anterior à do item mais antigo `before`. Se as páginas do cache mudaram
+ * enquanto ela era lida (a revalidação do `lost` descarta as anteriores), a página não cabe mais e
+ * fica de fora.
+ */
+export function withOlderPage(pages: HistoryPage[] | undefined, before: string, olderPage: HistoryPage): HistoryPage[] | undefined {
+  if (pages?.at(-1)?.messages[0]?.id !== before) {
+    return pages;
+  }
+  return [...pages, olderPage];
 }
 
 /**

@@ -1,16 +1,19 @@
 "use client";
 
-import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { sendMessage } from "../actions/send-message";
 import { useConversationHistory } from "../hooks/use-conversation-history";
+import { useHistoryScroll } from "../hooks/use-history-scroll";
 import { useIsClient } from "../hooks/use-is-client";
 import type { Message } from "../services/chat-api";
 import { itemKey, mergeHistory, withConfirmed, type HistoryPage, type PendingMessage } from "../utils/history-merge";
 import { dayKey, dayLabel } from "../utils/message-time";
 import { DayDivider } from "./day-divider";
+import { HistoryTop } from "./history-top";
 import { InviteNoticeItem } from "./invite-notice-item";
 import { MessageComposer } from "./message-composer";
 import { MessageItem } from "./message-item";
+import { NewMessagesPill } from "./new-messages-pill";
 import { TypingIndicator } from "./typing-indicator";
 
 interface ChannelConversationProps {
@@ -25,7 +28,7 @@ interface ChannelConversationProps {
   author: Message["author"];
   /** A página mais recente do Histórico, lida pelo Server Component: o dado inicial do cache. */
   initialPage: HistoryPage;
-  /** O começo da Conversa, mostrado acima da primeira Mensagem quando não há páginas anteriores. */
+  /** O começo da Conversa, mostrado acima da primeira Mensagem depois da última página do Histórico. */
   intro: ReactNode;
   /**
    * O aviso da Conversa só para leitura, no lugar do campo de Mensagem, como na Conversa direta
@@ -56,7 +59,41 @@ export function ChannelConversation({
   const isClient = useIsClient();
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
-  const { data: pages = [initialPage], mutate } = useConversationHistory(conversationId, initialPage, returnPath);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const {
+    data: pages = [initialPage],
+    mutate,
+    older,
+    loadOlder,
+  } = useConversationHistory(conversationId, initialPage, returnPath);
+  const lastPage = pages.at(-1) ?? initialPage;
+  const oldestId = lastPage.hasMore ? lastPage.messages[0]?.id : undefined;
+
+  // O sentinela no topo pede a página anterior quando aparece, a uma tela de distância, pela rolagem
+  // do mouse ou do teclado. O observador é refeito a cada página e a cada fim de leitura: o novo
+  // confere a posição na hora, para o sentinela que continua na tela pedir a próxima. Depois de uma
+  // falha, só o "Tentar de novo" pede de novo.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const sentinel = sentinelRef.current;
+    if (!scroller || !sentinel || !oldestId || older !== "idle") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        // Um pedido por observador: o próximo nasce depois da leitura, com o `older` de volta a `idle`.
+        if (entry?.isIntersecting) {
+          observer.disconnect();
+          loadOlder(oldestId);
+        }
+      },
+      { root: scroller, rootMargin: "100% 0px 0px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [oldestId, older, loadOlder]);
 
   const setStatus = useCallback((message: Message, status: PendingMessage["status"]) => {
     setPending((current) =>
@@ -91,6 +128,8 @@ export function ChannelConversation({
       body,
       created_at: new Date().toISOString(),
     };
+    // A Mensagem enviada nesta aba leva ao fim, antes de entrar, para não mostrar a pílula.
+    scrollToEnd();
     setPending((current) => [...current, { message, status: "sending" }]);
     void deliver(message);
   }
@@ -116,29 +155,56 @@ export function ChannelConversation({
     return listed.map((entry, index) => ({ ...entry, date: dates[index], startsDay: days[index] !== days[index - 1] }));
   }, [pages, pending]);
   const now = new Date();
+  // O último item confirmado: as Mensagens desta aba enviando ou com falha ficam sempre no fim e
+  // esconderiam os itens que chegam antes delas.
+  const lastConfirmed = rows.findLast(({ status }) => status === "sent");
+  const { hasNewItems, scrollToEnd } = useHistoryScroll(scrollerRef, lastConfirmed && itemKey(lastConfirmed.item));
+
+  /** "Tentar de novo" no topo: o botão sai com a nova leitura, e o foco vai ao Histórico, onde a Pessoa estava. */
+  function retryOlder(before: string) {
+    scrollerRef.current?.focus({ preventScroll: true });
+    loadOlder(before);
+  }
+
+  /** A pílula leva ao fim e o foco ao campo de Mensagem, onde a Pessoa continua; sem campo, ao Histórico. */
+  function goToEnd() {
+    scrollToEnd();
+    (composerRef.current ?? scrollerRef.current)?.focus();
+  }
 
   return (
     <>
-      <div className="flex flex-1 flex-col-reverse overflow-y-auto">
-        <div className="flex flex-col pb-2">
-          {intro}
-          <ol aria-label={listLabel} className="flex flex-col">
-            {rows.map(({ item, status, date, startsDay }) => (
-              <Fragment key={itemKey(item)}>
-                {isClient && startsDay && (
-                  <li>
-                    <DayDivider label={dayLabel(date, now)} />
-                  </li>
-                )}
-                {item.kind === "text" ? (
-                  <MessageItem message={item} status={status} showTime={isClient} onRetry={retry} />
-                ) : (
-                  <InviteNoticeItem notice={item} />
-                )}
-              </Fragment>
-            ))}
-          </ol>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollerRef}
+          role="region"
+          aria-label="Histórico"
+          tabIndex={0}
+          className="flex flex-1 flex-col-reverse overflow-y-auto focus-visible:-outline-offset-2"
+        >
+          <div className="flex flex-col pb-2">
+            <div ref={sentinelRef} aria-hidden />
+            {oldestId && <HistoryTop state={older} onRetry={() => retryOlder(oldestId)} />}
+            {lastPage.hasMore ? null : intro}
+            <ol aria-label={listLabel} className="flex flex-col">
+              {rows.map(({ item, status, date, startsDay }) => (
+                <Fragment key={itemKey(item)}>
+                  {isClient && startsDay && (
+                    <li>
+                      <DayDivider label={dayLabel(date, now)} />
+                    </li>
+                  )}
+                  {item.kind === "text" ? (
+                    <MessageItem message={item} status={status} showTime={isClient} onRetry={retry} />
+                  ) : (
+                    <InviteNoticeItem notice={item} />
+                  )}
+                </Fragment>
+              ))}
+            </ol>
+          </div>
         </div>
+        {hasNewItems && <NewMessagesPill onClick={goToEnd} />}
       </div>
       {closedNotice ? (
         <p className="border-t border-border px-5 pt-4 pb-6 text-center text-small text-fg-muted">{closedNotice}</p>

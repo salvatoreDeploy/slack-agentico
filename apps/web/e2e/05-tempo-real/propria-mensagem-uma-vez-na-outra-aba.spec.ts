@@ -6,7 +6,7 @@ import {
   historyOf,
   openChannel,
   realtimeOf,
-  routeSend,
+  routeChannelActions,
   sendFromComposer,
   test,
 } from "../fixtures";
@@ -28,7 +28,7 @@ test.describe("Mensagens na hora", () => {
     // A resposta do envio só segue depois que o evento da mesma Mensagem chegou a esta aba.
     let markReplied!: () => void;
     const replied = new Promise<void>((resolve) => (markReplied = resolve));
-    await routeSend(page, channel, async (route) => {
+    await routeChannelActions(page, channel, async (route) => {
       const eventArrived = frameWith(socket, "Uma vez em cada aba");
       const response = await route.fetch();
       await eventArrived;

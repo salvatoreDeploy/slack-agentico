@@ -263,3 +263,132 @@ Steps:
 2. Escrever na página da outra Pessoa e esperar o aviso na página da Pessoa.
 
 Expected: a página da Pessoa com o aviso não tem violações do axe-core.
+
+## 7. Histórico paginado e Novas mensagens
+
+Cada cenário grava 60 Mensagens no Canal pela fixture `insertMessages`, "Mensagem 01" a "Mensagem
+60": a primeira página mostra da 11 à 60. Nos cenários da pílula, a Pessoa lê mais acima com a
+Mensagem 45 na tela e as páginas anteriores seguradas, para a lista não crescer acima.
+
+### 7.1 historico-carrega-anteriores-ao-rolar
+
+**File:** `e2e/05-tempo-real/historico-carrega-anteriores-ao-rolar.spec.ts`
+
+Steps:
+1. Abrir o Canal com as páginas anteriores seguradas.
+2. Rolar o Histórico para cima com a roda do mouse até a página anterior ser pedida, e medir a
+   posição da Mensagem 11.
+3. Soltar a leitura.
+
+Expected: a Mensagem 10 entra acima, e a Mensagem 11 fica na mesma posição.
+
+### 7.2 historico-carrega-anteriores-pelo-teclado
+
+**File:** `e2e/05-tempo-real/historico-carrega-anteriores-pelo-teclado.spec.ts`
+
+Steps:
+1. Abrir o Canal e, a partir do cabeçalho, chegar ao Histórico pelo Tab.
+2. Apertar Home.
+
+Expected: a Mensagem 10 entra acima.
+
+### 7.3 historico-carregando-e-falha-ao-carregar
+
+**File:** `e2e/05-tempo-real/historico-carregando-e-falha-ao-carregar.spec.ts`
+
+Steps:
+1. Abrir o Canal com as páginas anteriores seguradas e rolar até a página anterior ser pedida.
+2. Fazer a leitura falhar.
+3. Soltar as leituras e acionar "Tentar de novo" com o Enter.
+
+Expected: durante a leitura, o topo mostra "Carregando mensagens anteriores"; na falha, "Não foi
+possível carregar as mensagens anteriores." e "Tentar de novo", com as Mensagens 11 e 60 na lista e
+sem o começo do Canal; depois do "Tentar de novo", acionado pelo teclado, a Mensagem 10 entra, e o
+foco fica no Histórico.
+
+### 7.4 historico-mostra-o-comeco-no-fim
+
+**File:** `e2e/05-tempo-real/historico-mostra-o-comeco-no-fim.spec.ts`
+
+Steps:
+1. Abrir o Canal e conferir que o começo do Canal não aparece.
+2. Rolar até o topo.
+
+Expected: o começo do Canal aparece acima da Mensagem 01, e só uma página anterior foi pedida.
+
+### 7.5 novas-mensagens-aparece-e-leva-ao-fim
+
+**File:** `e2e/05-tempo-real/novas-mensagens-aparece-e-leva-ao-fim.spec.ts`
+
+Steps:
+1. Num segundo contexto, abrir o Canal como a outra Pessoa.
+2. Na página da Pessoa, ler acima e medir a posição da Mensagem 45.
+3. Enviar uma Mensagem pela outra Pessoa.
+4. Clicar na pílula.
+
+Expected: a Mensagem 45 fica na mesma posição e a pílula "Novas mensagens" aparece, sem número;
+depois do clique, a Mensagem nova fica na tela, e a pílula some.
+
+### 7.6 novas-mensagens-some-ao-rolar-ate-o-fim
+
+**File:** `e2e/05-tempo-real/novas-mensagens-some-ao-rolar-ate-o-fim.spec.ts`
+
+Steps:
+1. Como no 7.5, até a pílula aparecer.
+2. Rolar o Histórico até o fim com a roda do mouse.
+
+Expected: a pílula some.
+
+### 7.7 novas-mensagens-pelo-teclado
+
+**File:** `e2e/05-tempo-real/novas-mensagens-pelo-teclado.spec.ts`
+
+Steps:
+1. Como no 7.5, até a pílula aparecer.
+2. A partir do campo de Mensagem, chegar à pílula pelo Shift+Tab e apertar Enter.
+
+Expected: a Mensagem nova fica na tela, o foco vai para o campo de Mensagem, e a pílula some.
+
+### 7.8 novas-mensagens-envio-leva-ao-fim
+
+**File:** `e2e/05-tempo-real/novas-mensagens-envio-leva-ao-fim.spec.ts`
+
+Steps:
+1. Abrir o Canal em duas abas da Pessoa e ler acima nas duas.
+2. Enviar uma Mensagem pela primeira aba.
+
+Expected: a primeira aba vai ao fim, com a Mensagem na tela e sem a pílula; a segunda mostra a
+pílula.
+
+### 7.9 acessibilidade-novas-mensagens
+
+**File:** `e2e/05-tempo-real/acessibilidade-novas-mensagens.spec.ts`
+
+Steps:
+1. Como no 7.5, até a pílula aparecer.
+2. Rodar o axe-core na página da Pessoa.
+
+Expected: nenhuma violação.
+
+### 7.10 novas-mensagens-com-envio-que-falhou
+
+**File:** `e2e/05-tempo-real/novas-mensagens-com-envio-que-falhou.spec.ts`
+
+Steps:
+1. Como no 7.5, até a Pessoa ler acima.
+2. Fazer o envio da Pessoa falhar, enviar uma Mensagem e voltar a ler acima.
+3. Enviar uma Mensagem pela outra Pessoa.
+
+Expected: a pílula aparece, mesmo com a Mensagem não enviada no fim da lista.
+
+### 7.11 novas-mensagens-sem-ancoragem-do-navegador
+
+**File:** `e2e/05-tempo-real/novas-mensagens-sem-ancoragem-do-navegador.spec.ts`
+
+Steps:
+1. Desligar a ancoragem da rolagem do navegador (`overflow-anchor: none`) em cada página aberta,
+   como no Safari.
+2. Como no 7.5, até a Pessoa ler acima, e medir a posição da Mensagem 45.
+3. Enviar uma Mensagem pela outra Pessoa.
+
+Expected: a Mensagem 45 fica na mesma posição.

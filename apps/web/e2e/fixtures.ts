@@ -340,8 +340,8 @@ export async function routeServerAction(page: Page, url: string, handle: (route:
   });
 }
 
-/** Intercepta as chamadas de Server Action do Canal, como o envio de Mensagem. */
-export async function routeSend(
+/** Intercepta as chamadas de Server Action do Canal, como o envio de Mensagem e a leitura de uma página do Histórico. */
+export async function routeChannelActions(
   page: Page,
   channel: TestChannel,
   handle: (route: Route) => Promise<void>,
@@ -359,7 +359,7 @@ export async function failSends(
   options: { afterReaching?: boolean } = {},
 ): Promise<{ release: () => void }> {
   let isFailing = true;
-  await routeSend(page, channel, async (route) => {
+  await routeChannelActions(page, channel, async (route) => {
     if (!isFailing) {
       await route.continue();
       return;
@@ -377,7 +377,7 @@ export async function sendFromComposer(page: Page, channel: TestChannel, text: s
   const composer = composerOf(page, channel);
   await composer.fill(text);
   await composer.press("Enter");
-  return historyOf(page, channel).getByRole("listitem").filter({ hasText: text });
+  return messageOf(page, channel, text);
 }
 
 /** O aviso de Mensagem não enviada, dentro da Mensagem. */
@@ -604,7 +604,7 @@ export async function routeInviteActions(
   channel: TestChannel,
   handlers: { search?: (route: Route) => Promise<void>; invite?: (route: Route) => Promise<void> },
 ): Promise<void> {
-  await routeSend(page, channel, async (route) => {
+  await routeChannelActions(page, channel, async (route) => {
     const isInvite = (route.request().postData() ?? "").includes('",["');
     const handle = isInvite ? handlers.invite : handlers.search;
     await (handle ? handle(route) : route.continue());
@@ -835,4 +835,149 @@ export async function blockRealtime(page: Page): Promise<() => Promise<void>> {
   await page.route(matcher, (route) => route.abort());
   await page.routeWebSocket(matcher, (ws) => ws.close());
   return () => page.unroute(matcher);
+}
+
+/**
+ * Grava `count` Mensagens da Pessoa no Canal numa consulta só, "Mensagem 01" a "Mensagem <count>",
+ * com datas crescentes, um minuto entre elas, terminando um minuto atrás, e os ids na mesma ordem,
+ * como o `insertMessage`.
+ */
+export async function insertMessages(
+  database: pg.Pool,
+  messages: { channelId: string; authorId: string; count: number },
+): Promise<void> {
+  await database.query(
+    `INSERT INTO messages (id, conversation_id, author_person_id, client_message_id, body, created_at)
+     SELECT uuidv7(at - now()), $1, $2, gen_random_uuid(), 'Mensagem ' || lpad(n::text, 2, '0'), at
+     FROM generate_series(1, $3::int) AS n, LATERAL (SELECT now() - make_interval(mins => $3::int - n + 1) AS at) AS t`,
+    [messages.channelId, messages.authorId, messages.count],
+  );
+}
+
+/** Um item da lista do Histórico do Canal, pelo texto. */
+export function messageOf(page: Page, channel: TestChannel, text: string): Locator {
+  return historyOf(page, channel).getByRole("listitem").filter({ hasText: text });
+}
+
+/** Uma das Mensagens de `insertMessages` na lista do Histórico, pelo número. */
+export function numberedMessageOf(page: Page, channel: TestChannel, n: number): Locator {
+  return messageOf(page, channel, `Mensagem ${String(n).padStart(2, "0")}`);
+}
+
+/** O contêiner de rolagem do Histórico, que recebe o foco para a rolagem pelo teclado. */
+export function historyScrollerOf(page: Page): Locator {
+  return page.getByRole("region", { name: "Histórico" });
+}
+
+/** Se a chamada de Server Action é a leitura de uma página anterior do Histórico, com o `before`. */
+function isOlderPageRequest(request: Request): boolean {
+  try {
+    const args: unknown = JSON.parse(request.postData() ?? "");
+    return Array.isArray(args) && args.length === 3 && typeof args[1] === "string";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Segura as leituras das páginas anteriores do Histórico do Canal até o teste decidir: `fail()` faz
+ * as seguradas falharem, e as próximas continuam seguradas; `release()` deixa seguir as seguradas e
+ * todas as próximas. `requests` conta as leituras pedidas; com `released`, elas seguem desde o começo,
+ * só contadas.
+ */
+export async function holdOlderPages(
+  page: Page,
+  channel: TestChannel,
+  { released = false }: { released?: boolean } = {},
+): Promise<{ fail: () => Promise<void>; release: () => Promise<void>; requests: () => number }> {
+  let isReleased = released;
+  let count = 0;
+  const held: Route[] = [];
+  await routeChannelActions(page, channel, async (route) => {
+    if (!isOlderPageRequest(route.request())) {
+      await route.continue();
+      return;
+    }
+    count += 1;
+    if (isReleased) {
+      await route.continue();
+    } else {
+      held.push(route);
+    }
+  });
+  return {
+    fail: async () => {
+      await Promise.all(held.splice(0).map((route) => route.abort()));
+    },
+    release: async () => {
+      isReleased = true;
+      await Promise.all(held.splice(0).map((route) => route.continue()));
+    },
+    requests: () => count,
+  };
+}
+
+/**
+ * Rola o Histórico para cima com a roda do mouse até `done` valer, uma volta por tentativa do
+ * `expect.poll`. O prazo é maior que o padrão: com a suíte em paralelo, a página pode demorar a
+ * hidratar e a montar o sentinela.
+ */
+export async function wheelHistoryUntil(page: Page, done: () => Promise<boolean> | boolean): Promise<void> {
+  await historyScrollerOf(page).hover();
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, -600);
+      return done();
+    }, { timeout: 15_000 })
+    .toBe(true);
+}
+
+/** O começo do Canal, que só aparece depois da última página do Histórico. */
+export function channelIntroOf(page: Page, channel: TestChannel): Locator {
+  return page.getByRole("heading", { name: `Este é o começo do canal #${channel.name}` });
+}
+
+/** A pílula "Novas mensagens" da Conversa aberta. */
+export function newMessagesPillOf(page: Page): Locator {
+  return page.getByRole("button", { name: "Novas mensagens" });
+}
+
+/**
+ * Abre o Canal já com 60 Mensagens, segurando as páginas anteriores para a lista não crescer
+ * acima, e leva a Mensagem 45 à tela, longe do fim, como quem lê mais acima. Devolve a Mensagem lida.
+ */
+export async function readAboveInChannel(page: Page, channel: TestChannel): Promise<Locator> {
+  await holdOlderPages(page, channel);
+  const realtime = realtimeOf(page);
+  await openChannel(page, channel);
+  await realtime;
+  const reading = numberedMessageOf(page, channel, 45);
+  await reading.scrollIntoViewIfNeeded();
+  await expect(numberedMessageOf(page, channel, 60)).not.toBeInViewport();
+  return reading;
+}
+
+/**
+ * O cenário da pílula "Novas mensagens": o Canal com 60 Mensagens da outra Pessoa, aberto por ela
+ * num segundo contexto, e a Pessoa lendo acima. Devolve a página da outra Pessoa, para enviar, e a
+ * Mensagem que a Pessoa lê.
+ */
+export async function readAboveWithOtherPerson(
+  page: Page,
+  browser: Browser,
+  database: pg.Pool,
+  channel: TestChannel,
+  otherPerson: TestPerson,
+): Promise<{ otherPage: Page; reading: Locator }> {
+  await insertMessages(database, { channelId: channel.id, authorId: otherPerson.id, count: 60 });
+  const [otherPage, reading] = await Promise.all([
+    signInWithRealtime(browser, otherPerson).then(async (other) => {
+      const realtime = realtimeOf(other);
+      await openChannel(other, channel);
+      await realtime;
+      return other;
+    }),
+    readAboveInChannel(page, channel),
+  ]);
+  return { otherPage, reading };
 }

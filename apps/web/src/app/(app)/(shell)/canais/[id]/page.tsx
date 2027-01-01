@@ -97,15 +97,13 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
         author={me.person}
         initialPage={page}
         intro={
-          page.hasMore ? null : (
-            <ConversationIntro
-              name={conversation.name}
-              description={conversation.description}
-              type={conversation.type}
-              createdBy={conversation.created_by}
-              createdAt={conversation.created_at}
-            />
-          )
+          <ConversationIntro
+            name={conversation.name}
+            description={conversation.description}
+            type={conversation.type}
+            createdBy={conversation.created_by}
+            createdAt={conversation.created_at}
+          />
         }
       />
     </>

@@ -89,6 +89,19 @@ describe("withServerPage", () => {
     expect(pages[0].messages.map(({ id }) => id)).toEqual(["0005", "0006", "0007"]);
   });
 
+  it("com páginas anteriores no cache, mantém os itens da mais recente anteriores à leitura", () => {
+    // O cache tem 0003 a 0004 e, atrás, 0001 a 0002; a leitura nova começa em 0004, e o 0003 não
+    // está em nenhuma página do servidor já lida.
+    const cached = [page([message("0003"), message("0004")]), page([message("0001"), message("0002")])];
+
+    const pages = withServerPage(cached, page([message("0004"), message("0005")]));
+
+    expect(pages.map(({ messages }) => messages.map(({ id }) => id))).toEqual([
+      ["0003", "0004", "0005"],
+      ["0001", "0002"],
+    ]);
+  });
+
   it("com o cache vazio, a página do servidor é a única", () => {
     expect(withServerPage(undefined, page([message("0001")], false))).toEqual([page([message("0001")], false)]);
   });
