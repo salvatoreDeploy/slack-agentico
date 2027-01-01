@@ -1,6 +1,6 @@
 # 08: Histórico paginado e "Novas mensagens"
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** a Pessoa rola até o topo da Conversa, com o mouse ou o teclado, e os 50 itens
 anteriores do Histórico carregam sozinhos, sem a tela pular. No começo da Conversa, aparece o
