@@ -237,6 +237,10 @@ estão, com os critérios de aceite de lá. Esta spec acrescenta as que o PRD n�
 - **Paginação:**
   - Um sentinela no topo do Histórico pede a página anterior quando aparece, pela rolagem do mouse
     ou do teclado (PRD, H10).
+  - A página anterior é lida pela Server Action da página do Histórico e acrescentada às páginas do
+    cache, sem o `setSize` da paginação infinita: ele montaria as páginas de novo pelo cache de cada
+    uma, e a mais recente, que veio do Server Component, seria lida de novo e perderia os itens do
+    tempo real (decidido na implementação da F05-T08).
   - A lista mantém na tela a Mensagem que estava visível quando itens entram acima.
   - O topo mostra o carregamento e, na falha, o aviso com "Tentar de novo".
   - O começo da Conversa (o `ConversationIntro` ou o começo da Conversa direta) só aparece quando
