@@ -57,12 +57,16 @@ services:
       LOG_LEVEL: info
       # A origem da web que o WebSocket aceita.
       WEB_ORIGIN: http://localhost:3000
+      # Os eventos de reconexão do WebSocket; os testes usam o banco 1 do mesmo Redis.
+      REDIS_URL: redis://redis:6379/0
     volumes:
       - .:/home/node/app
     depends_on:
       postgres:
         condition: service_healthy
       s3:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   postgres:
@@ -99,6 +103,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  redis:
+    # Os eventos de reconexão do WebSocket, um stream por Pessoa (LLD, "Eventos por pessoa (Redis)").
+    # Sem volume e sem persistência: os eventos só valem pela retenção de 5 minutos, e um Redis que
+    # reinicia volta vazio, o que a reconexão responde com `lost`, em vez de voltar de um snapshot
+    # antigo, sem os eventos gravados depois dele.
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   postgres-data:

@@ -88,7 +88,7 @@ export class ConversationsService {
     const failure = `O conversation.added do Canal ${channel.id} não foi publicado.`;
     return this.events.publishAfterCommit(failure, async () => {
       const personIds = await this.conversations.listParticipantIds(channel.id);
-      this.events.publish('conversation.added', { conversation: ChannelResponse.of(channel) }, personIds);
+      await this.events.publish('conversation.added', { conversation: ChannelResponse.of(channel) }, personIds);
     });
   }
 

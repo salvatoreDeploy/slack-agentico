@@ -1,18 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import pg from 'pg';
 import { TEST_DATABASE_NAME, testDatabaseUrl } from './test-database-url.js';
+import { withTestRedis } from './test-redis-url.js';
 
 const UNDEFINED_DATABASE = '3D000';
 
 /**
- * Zera o schema do chat_test e roda as migrações, uma vez por execução da suíte. O banco não é
- * apagado: o papel chat é dono dele, mas não tem CREATEDB (LLD, "Ambiente de desenvolvimento").
- * As migrações rodam pelo mesmo comando do dia a dia, que o `tsx` carrega com os decorators.
+ * Zera o schema do chat_test e roda as migrações, e esvazia o banco 1 do Redis, uma vez por execução
+ * da suíte. O banco não é apagado: o papel chat é dono dele, mas não tem CREATEDB (LLD, "Ambiente de
+ * desenvolvimento"). As migrações rodam pelo mesmo comando do dia a dia, que o `tsx` carrega com os
+ * decorators.
  */
 export default async function setup(): Promise<void> {
   const url = testDatabaseUrl();
   await resetSchema(url);
   runMigrations(url);
+  await withTestRedis((client) => client.flushDb());
 }
 
 async function resetSchema(url: string): Promise<void> {

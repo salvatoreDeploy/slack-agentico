@@ -71,13 +71,13 @@ export class InvitesService {
     return this.events.publishAfterCommit(`O Convite para o Canal ${conversationId} não foi publicado.`, async () => {
       const participantIds = await this.conversations.listParticipantIds(conversationId);
       const inviteeIds = notice.invitees.flatMap((invitee) => (invitee ? [invitee.id] : []));
-      this.events.publish('conversation.added', { conversation: ChannelResponse.of(channel) }, inviteeIds);
-      this.events.publish(
+      await this.events.publish('conversation.added', { conversation: ChannelResponse.of(channel) }, inviteeIds);
+      await this.events.publish(
         'history.item_added',
         { conversation_id: conversationId, item: historyItemResponse(notice) },
         participantIds,
       );
-      this.events.publish(
+      await this.events.publish(
         'conversation.participant_count_changed',
         { conversation_id: conversationId, participant_count: participantIds.length },
         participantIds,

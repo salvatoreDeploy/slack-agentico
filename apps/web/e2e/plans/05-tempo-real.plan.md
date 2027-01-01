@@ -16,7 +16,8 @@ plano é dono dos passos de cada cenário. Cada tarefa de tela acrescenta os cen
 **File:** `e2e/05-tempo-real/abre-a-conversa-sem-leitura-a-mais.spec.ts`
 
 Steps:
-1. Gravar uma Mensagem no Canal da fixture.
+1. Bloquear o tempo real da página, porque a primeira conexão revalida as listas, e gravar uma
+   Mensagem no Canal da fixture.
 2. Com Sessão, passar a registrar as chamadas de Server Action (o `POST` com o cabeçalho
    `next-action`).
 3. Abrir o Canal pelo endereço e esperar a rede ficar parada.
@@ -143,3 +144,58 @@ Steps:
 
 Expected: na página da outra Pessoa, a contagem passa a "3 participantes" e o Aviso aparece uma vez,
 sem recarregar; na da Pessoa, a contagem também é 3 e o Aviso aparece uma vez só.
+
+## 5. Queda e reconexão
+
+A queda é cortada pelo `controlNetwork` dos fixtures: a rede sai do ar e o WebSocket aberto fecha na
+hora, porque o `setOffline` sozinho não fecha a conexão já aberta.
+
+### 5.1 primeira-conexao-revalida
+
+**File:** `e2e/05-tempo-real/primeira-conexao-revalida.spec.ts`
+
+Steps:
+1. Bloquear o tempo real da página e abrir um Canal privado só com a Pessoa.
+2. Escrever um texto no campo de Mensagem, sem enviar.
+3. Gravar no banco uma Mensagem no Canal e a participação da outra Pessoa.
+4. Desbloquear o tempo real.
+
+Expected: quando a conexão abre, a Mensagem aparece no Histórico, a contagem passa a
+"2 participantes" e o texto do campo de Mensagem fica.
+
+### 5.2 queda-e-volta-da-rede
+
+**File:** `e2e/05-tempo-real/queda-e-volta-da-rede.spec.ts`
+
+#### a faixa de conexão aparece depois de 2 segundos de queda, sem mover o foco, e some ao reconectar
+
+Steps:
+1. Abrir um Canal privado só com a Pessoa, esperar o tempo real e pôr o foco no campo de Mensagem.
+2. Cortar a rede.
+3. Enviar uma Mensagem durante a queda.
+4. Devolver a rede.
+
+Expected: a faixa "Sem conexão. Tentando reconectar…" não aparece logo, aparece depois de 2 segundos
+de queda e o foco fica no campo de Mensagem; a Mensagem enviada fica não enviada, com "Tentar de
+novo"; depois da volta da rede, a faixa some.
+
+#### a Mensagem enviada durante a queda aparece uma vez quando a rede volta
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa.
+2. Num segundo contexto, entrar como a outra Pessoa, abrir o Canal e esperar o tempo real dela.
+3. Cortar a rede da outra Pessoa e esperar a faixa de conexão.
+4. Na página da Pessoa, enviar uma Mensagem no Canal.
+5. Devolver a rede da outra Pessoa.
+
+Expected: a faixa some e a Mensagem aparece uma vez só no Histórico da outra Pessoa, sem recarregar.
+
+### 5.3 acessibilidade-faixa-de-conexao
+
+**File:** `e2e/05-tempo-real/acessibilidade-faixa-de-conexao.spec.ts`
+
+Steps:
+1. Bloquear o tempo real da página e abrir o Canal de teste.
+2. Esperar a faixa de conexão.
+
+Expected: a página com a faixa não tem violações do axe-core.

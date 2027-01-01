@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test as base, expect, type Browser, type Locator, type Page, type Request, type Route, type WebSocket } from "@playwright/test";
+import { test as base, expect, type Browser, type Locator, type Page, type Request, type Route, type WebSocket, type WebSocketRoute } from "@playwright/test";
 import pg from "pg";
 
 /** Senha de teste das Pessoas criadas pela fixture `person`. */
@@ -536,6 +536,22 @@ export async function failCreateChannel(page: Page): Promise<void> {
   await routeServerAction(page, "**/*", (route) => route.abort());
 }
 
+/** A faixa de conexão, com o texto dela, no `role="status"` que a anuncia. */
+export function connectionBannerOf(page: Page): Locator {
+  return page.getByRole("status").filter({ hasText: "Sem conexão. Tentando reconectar…" });
+}
+
+/** O prazo de uma espera pela reconexão automática do Socket.IO, que espera alguns segundos entre as tentativas. */
+export const RECONNECT_TIMEOUT_MS = 15_000;
+
+/** Grava direto no banco a participação da Pessoa na Conversa, sem Convite nem Aviso. */
+export async function insertParticipation(database: pg.Pool, conversationId: string, personId: string): Promise<void> {
+  await database.query("INSERT INTO participations (conversation_id, person_id) VALUES ($1, $2)", [
+    conversationId,
+    personId,
+  ]);
+}
+
 /** O botão da contagem de Participantes no cabeçalho do Canal privado, pelo nome acessível. */
 export function participantsButton(page: Page): Locator {
   return page.getByRole("button", { name: /^\d+ participantes?$/ });
@@ -715,13 +731,16 @@ const UPGRADE_PACKET = "5";
 
 /**
  * Espera o tempo real da página ficar pronto: o WebSocket do Socket.IO aberto, depois do handshake,
- * e o upgrade concluído. Antes do pacote de upgrade, os eventos ainda chegam pelo polling, fora dos
+ * o upgrade concluído e as leituras da primeira conexão acabadas. Antes do pacote de upgrade, os eventos ainda chegam pelo polling, fora dos
  * quadros do WebSocket. Chame antes de abrir a página, para não perder a conexão, e espere antes de
  * enviar, para o evento não chegar antes de a página estar nas salas.
  */
 export async function realtimeOf(page: Page): Promise<WebSocket> {
   const socket = await page.waitForEvent("websocket", (ws) => isRealtimeUrl(ws.url()));
   await socket.waitForEvent("framesent", { predicate: (frame) => frame.payload === UPGRADE_PACKET });
+  // A resposta da primeira conexão, sem `last_event_id`, revalida as listas: espera essas leituras
+  // acabarem, para não contarem como leituras do que o teste faz depois.
+  await page.waitForLoadState("networkidle");
   return socket;
 }
 
@@ -761,6 +780,44 @@ export function collectRealtimePayloads(page: Page): () => Promise<string[]> {
     }
   });
   return async () => [...frames, ...(await Promise.all(bodies))];
+}
+
+/** Como cortar e devolver a rede da página, pelo `controlNetwork`. */
+export interface NetworkControl {
+  /** Corta a rede e fecha o WebSocket aberto do tempo real, que o `setOffline` sozinho não fecha. */
+  cut: () => Promise<void>;
+  /** Devolve a rede: o Socket.IO reconecta na próxima tentativa automática. */
+  restore: () => Promise<void>;
+}
+
+/**
+ * Passa o WebSocket do tempo real da página por uma rota do Playwright, para o teste poder cortar a
+ * rede com a conexão caindo na hora, como numa queda de verdade. Chame antes de abrir a página.
+ */
+export async function controlNetwork(page: Page): Promise<NetworkControl> {
+  const open: { page: WebSocketRoute; server: WebSocketRoute }[] = [];
+  let isCut = false;
+  await page.routeWebSocket(
+    (url) => isRealtimeUrl(url.href),
+    (ws) => {
+      if (isCut) {
+        void ws.close();
+        return;
+      }
+      open.push({ page: ws, server: ws.connectToServer() });
+    },
+  );
+  return {
+    async cut() {
+      isCut = true;
+      await page.context().setOffline(true);
+      await Promise.all(open.splice(0).flatMap(({ page, server }) => [server.close(), page.close({ code: 4000 })]));
+    },
+    async restore() {
+      isCut = false;
+      await page.context().setOffline(false);
+    },
+  };
 }
 
 /**

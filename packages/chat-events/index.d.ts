@@ -112,5 +112,23 @@ export type EphemeralEvent = TypingStartedEvent | TypingStoppedEvent | SessionEn
 /** Todo evento do servidor para o cliente. */
 export type ChatEvent = DurableEvent | EphemeralEvent;
 
+/**
+ * O nome em que chega o `sync`, a resposta do servidor a cada conexão, fora do envelope `event`,
+ * porque não é evento durável nem efêmero (LLD, "Interfaces").
+ */
+export type SyncName = "sync";
+
+/**
+ * O `sync`: os eventos duráveis posteriores ao `last_event_id` do handshake, em ordem, ou `lost`,
+ * quando o servidor não consegue dizer o que a aba perdeu e ela revalida pelo histórico (spec da
+ * F05, "Reconexão").
+ */
+export type SyncPayload = { status: "replay"; events: DurableEvent[] } | { status: "lost" };
+
+/** O `auth` do handshake: o último evento durável que a aba aplicou, ausente na primeira conexão. */
+export interface HandshakeAuth {
+  last_event_id?: string;
+}
+
 /** Compara dois identificadores `<ms>-<seq>` pela ordem de geração: negativo, zero ou positivo. */
 export declare function compareEventIds(a: string, b: string): number;

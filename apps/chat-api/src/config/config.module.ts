@@ -4,6 +4,7 @@ import { databaseConfig } from './database.config.js';
 import { httpConfig } from './http.config.js';
 import { logConfig } from './log.config.js';
 import { realtimeConfig } from './realtime.config.js';
+import { redisConfig } from './redis.config.js';
 
 /**
  * A configuração de cada assunto, lida de `loadEnv`, o único ponto que valida as variáveis. Uma
@@ -15,7 +16,7 @@ import { realtimeConfig } from './realtime.config.js';
     NestConfigModule.forRoot({
       isGlobal: true,
       ignoreEnvFile: true,
-      load: [databaseConfig, httpConfig, logConfig, realtimeConfig],
+      load: [databaseConfig, httpConfig, logConfig, realtimeConfig, redisConfig],
     }),
   ],
 })

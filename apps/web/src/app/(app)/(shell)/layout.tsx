@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ConnectionBanner } from "../../components/connection-banner";
 import { OpenDirectConversationProvider } from "../../components/open-direct-conversation-context";
 import { ProfilePanel } from "../../components/profile-panel";
 import { ProfilePanelProvider } from "../../components/profile-panel-context";
@@ -50,7 +51,10 @@ export default async function ShellLayout({ children }: LayoutProps<"/">) {
                 directConversations={directConversations.directConversations}
                 viewerId={me.person.id}
               />
-              <main className="flex min-w-0 flex-1 flex-col bg-surface">{children}</main>
+              <main className="flex min-w-0 flex-1 flex-col bg-surface">
+                <ConnectionBanner />
+                {children}
+              </main>
               <ProfilePanel />
               <Toaster />
             </div>

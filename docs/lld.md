@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-31 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2027-01-01 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -99,8 +99,8 @@ Os módulos das outras funcionalidades entram com elas.
 | `conversations` | Conversas, Canais e participação: lista os Canais da Pessoa, lê uma Conversa conferindo a participação e grava as participações | existe |
 | `messages` | Envia e lista as Mensagens de uma Conversa, conferindo a participação pelo `conversations` | existe; grava e lê também o Aviso no histórico, e recusa a Mensagem na Conversa direta encerrada, perguntando ao `conversations` |
 | `invites` | O Convite a um Canal privado: confere quem convida e o Canal, e grava as participações pelo `conversations` e o Aviso no histórico pelo `messages`, na mesma transação; fica fora dos dois para não haver ciclo entre eles | existe |
-| `events` | Publica os eventos do tempo real: gera o identificador, grava nos eventos de reconexão e emite pelo WebSocket; emite os eventos efêmeros, encerra a conexão de uma Sessão e lê os eventos de reconexão. Não depende de módulo de domínio; `messages`, `invites`, `conversations` e `sessions` dependem dele, e não do `realtime`, para não haver ciclo com o `sessions` (spec da F05, "Módulos da API do chat") | existe: gera o identificador, emite pelo WebSocket e encerra a conexão de uma Sessão; a gravação e a leitura dos eventos de reconexão são `planejada` |
-| `realtime` | O gateway do WebSocket: handshake, salas por Pessoa e por Sessão, a resposta `sync` da reconexão, o Aviso de digitando e a "Conferência das Sessões conectadas"; depende de `sessions`, `conversations` e `events` | existe: o handshake, as salas e a conferência; o `sync` e o Aviso de digitando são `planejada` |
+| `events` | Publica os eventos do tempo real: gera o identificador, grava nos eventos de reconexão e emite pelo WebSocket; emite os eventos efêmeros, encerra a conexão de uma Sessão e lê os eventos de reconexão. Não depende de módulo de domínio; `messages`, `invites`, `conversations` e `sessions` dependem dele, e não do `realtime`, para não haver ciclo com o `sessions` (spec da F05, "Módulos da API do chat") | existe |
+| `realtime` | O gateway do WebSocket: handshake, salas por Pessoa e por Sessão, a resposta `sync` da reconexão, o Aviso de digitando e a "Conferência das Sessões conectadas"; depende de `sessions`, `conversations` e `events` | existe: o handshake, as salas, a conferência e o `sync`; o Aviso de digitando é `planejada` |
 
 ### Integrações externas
 
@@ -124,8 +124,8 @@ Situação de todas: `planejada`.
 
 | Operação | Recebe | Devolve | Garante |
 | --- | --- | --- | --- |
-| Guardar evento | Pessoas e evento, com o identificador gerado na API: `<ms>-<seq>`, nunca menor que o último gerado, o mesmo para todos os destinatários | Nada | A ordem dos identificadores é a ordem dos eventos; o que passou da `retenção dos eventos de reconexão` é cortado |
-| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | "Perdido" quando não há identificador, quando ele já saiu da `retenção dos eventos de reconexão`, quando houve falha de gravação no Redis depois dele ou quando o Redis não responde; o cliente então recarrega pelo histórico |
+| Guardar evento | Pessoas e evento, com o identificador gerado na API: `<ms>-<seq>`, nunca menor que o último gerado, o mesmo para todos os destinatários | Nada | Um stream por Pessoa, `events:person:<id>`, com o identificador como id da entrada e o envelope em JSON, numa pipeline com todos os destinatários. A ordem dos identificadores é a ordem dos eventos; o que passou da `retenção dos eventos de reconexão` é cortado, e a chave vence depois dela sem gravação nova. Um Redis que não responde no `prazo dos eventos de reconexão` conta como falha. Uma falha guarda, na memória da API, o tempo do identificador do evento que falhou, e vai para o log como `warn`, sem o `data`; o evento é emitido assim mesmo. A marca vale só na instância que a guardou, e um reinício dela a apaga: depois de um reinício que seguiu uma falha, a reconexão pode receber o `replay` sem o evento que faltou, uma limitação aceita com a API numa instância só (ver "Questões em aberto") |
+| Ler desde | Pessoa e último identificador confirmado | Os eventos seguintes, ou "perdido" | A leitura começa no próprio identificador, que tem de ser a primeira entrada: todo evento que a aba aplicou está no stream dela, então a falta dele é perda, inclusive de um Redis que reiniciou sem os dados. "Perdido" também quando não há identificador, quando ele já saiu da `retenção dos eventos de reconexão`, quando o tempo dele é igual ou anterior ao da última falha de gravação, de qualquer destinatário, ou quando o Redis não responde no `prazo dos eventos de reconexão`; o cliente então recarrega pelo histórico |
 
 **Contadores (Redis)** — usados pelo Serviço de agentes (HLD 6.3).
 
@@ -354,8 +354,9 @@ para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) fi
 - Eventos do WebSocket: tipos em `packages/chat-events/`, consumidos por `chat-api` e `web`.
 - WebSocket: o handshake leva o cookie de sessão e passa pela conferência de origem ("Segurança");
   o cliente informa no `auth` o `last_event_id`, o último evento durável que aplicou, e o servidor
-  responde `sync`, com os eventos seguintes ou "perdido" (spec da F05, "Reconexão"; o `last_event_id`
-  e o `sync` são `planejada`).
+  responde `sync`, com os eventos seguintes ou "perdido" (spec da F05, "Reconexão"). O `sync` sai no nome `sync` do Socket.IO, fora do envelope `event`,
+  porque não é durável nem efêmero: `{ status: "replay", events }`, com os eventos no envelope de
+  sempre, ou `{ status: "lost" }`. Um `last_event_id` fora do formato vale como ausente.
 
 **Índice das rotas**
 
@@ -534,9 +535,15 @@ aparecer no endereço.
   e o `conversation.participant_count_changed`, na contagem da Conversa, os dois sem nova
   requisição.
 - Planejada: os outros eventos do WebSocket atualizam o cache direto, sem nova requisição, e as não
-  lidas e as notificações entram nele com a F06 e a F08. Na primeira conexão de uma aba e na resposta
-  "perdido" da reconexão, o cliente revalida a Conversa aberta e a barra lateral, preservando o
-  texto do campo de Mensagem.
+  lidas e as notificações entram nele com a F06 e a F08.
+- Na primeira conexão de uma aba e na resposta "perdido" da reconexão, o cliente revalida a Conversa aberta, a barra lateral e a contagem de
+  Participantes, preservando o texto do campo de Mensagem:
+  - as duas listas da barra lateral e a contagem são lidas de novo pelas Server Actions das chaves
+    delas; a contagem ganha uma leitura própria, pela rota da Conversa;
+  - a Conversa aberta lê a primeira página do Histórico, que toma o lugar das páginas do cache,
+    descartando as anteriores, com os itens confirmados depois da leitura;
+  - os eventos que chegam antes do `sync` esperam; o `replay` é aplicado antes deles, e todo evento
+    com identificador igual ou anterior ao último aplicado é descartado.
 
 **Sessão no cliente.**
 
@@ -576,7 +583,7 @@ aparecer no endereço.
 - **5xx ou falha de rede ao entrar:** o formulário mostra que não foi possível entrar agora.
 - **Mensagem gravada com erro do agente:** "Conceitos transversais de implementação", seção
   "Erros".
-- **Queda do WebSocket** (planejada): a faixa de conexão aparece quando a conexão fica caída pela
+- **Queda do WebSocket:** a faixa de conexão aparece quando a conexão fica caída pela
   `espera da faixa de conexão` e some ao reconectar; o envio continua pela Server Action.
 
 ## 9. Valores e configuração
@@ -601,6 +608,7 @@ aparecer no endereço.
 | Max-Age do cookie de sessão | 400 dias, o teto dos navegadores | BFF | Constante |
 | Validade do identificador de pedido | A definir | API do chat | A definir |
 | Retenção dos eventos de reconexão | 5 min (PRD da F05, H8) | API do chat (Redis) | Constante |
+| Prazo dos eventos de reconexão | 1 s por gravação ou leitura no Redis, também depois de o comando sair, para um Redis que aceita a conexão e não responde não segurar o envio nem o `sync` | API do chat (Redis) | Constante |
 | Intervalo da conferência das Sessões conectadas | 30 s; com ele, o fim da Sessão fora de uma requisição chega à conexão em menos de 1 min (PRD da F05, H9) | API do chat | Constante |
 | Intervalo do Aviso de digitando | 3 s, no máximo um aviso por intervalo enquanto o campo muda | Web | Constante |
 | Duração do Aviso de digitando | 5 s depois do último aviso recebido (PRD da F05, H4) | Web | Constante |
@@ -628,7 +636,7 @@ outras chegam com as funcionalidades que as usam.
 | `LOG_LEVEL` | API do chat | Nível mínimo do log | Variável da PaaS |
 | `CHAT_API_URL` | Web | Endereço interno da API do chat, usado pelo BFF | Variável da PaaS |
 | `SESSION_COOKIE_DOMAIN` | Web | `Domain` do cookie de sessão; vazio deixa o cookie só de host | Variável da PaaS |
-| `REDIS_URL` | API do chat | Conexão com o Redis dos eventos de reconexão (planejada, F05) | Segredo da PaaS |
+| `REDIS_URL` | API do chat | Conexão com o Redis dos eventos de reconexão | Segredo da PaaS |
 | `WEB_ORIGIN` | API do chat | Origem aceita no handshake do WebSocket | Variável da PaaS |
 | `CHAT_API_PUBLIC_URL` | Web | Endereço público da API do chat, que o navegador usa no WebSocket | Variável da PaaS |
 
@@ -643,11 +651,11 @@ substitui cada serviço de produção segue o HLD, seção 9, "Implantação e a
 | `chat-api` | `apps/chat-api/Dockerfile.dev` (Node 26, pnpm 11) | 3001 (3000 no contêiner) | API do chat |
 | `postgres` | `postgres:18` | 5432 | Banco do chat, dos agentes e de negócio |
 | `s3` | `chrislusf/seaweedfs:4.52` (`weed mini`) | 8333 (só ela) | Substituto do armazenamento compatível com S3, com o bucket `reports` |
+| `redis` | `redis:8` | 6379 | Eventos de reconexão do WebSocket, sem volume e sem persistência: um reinício volta vazio, e a reconexão responde "perdido" |
 
-Entram depois: o Redis, com a F05 (planejado), e os serviços `agents` e `worker`, quando
-`apps/agents` existir.
+Entram depois os serviços `agents` e `worker`, quando `apps/agents` existir.
 
-O `postgres` e o `s3` têm healthcheck; o `chat-api` só sobe com os dois saudáveis, e o `web`
+O `postgres`, o `s3` e o `redis` têm healthcheck; o `chat-api` só sobe com os três saudáveis, e o `web`
 sobe depois do `chat-api`. Os dados ficam nos volumes nomeados `postgres-data` e `s3-data`;
 `docker compose down -v` zera os dois e faz o script do Postgres rodar de novo.
 
@@ -701,7 +709,7 @@ falharia em produção.
     Ele não apaga o banco, porque o papel `chat` não tem `CREATEDB`.
   - Num volume criado antes do `chat_test`, o `globalSetup` falha com a instrução de criar o banco
     uma vez ou de recomeçar com `down -v`.
-- **Redis dos testes** (planejado): as suítes da API do chat usam o banco 1 do Redis, que o
+- **Redis dos testes:** as suítes da API do chat usam o banco 1 do Redis, que o
   `globalSetup` esvazia a cada execução.
 - **Tempo nos testes:** sem relógio falso e sem `overrideProvider`
   (`.claude/rules/nest-api-testing.md`). Os testes que dependem de prazo, como o bloqueio de login,
@@ -783,6 +791,9 @@ As decisões que mudam o desenho estão no HLD, seção 10.
 
 **Estados, regras e processos**
 
+- [ ] Marca da última falha de gravação dos eventos de reconexão que sobreviva a um reinício da API
+      e valha para mais de uma instância (a marca fica na memória da instância; "Eventos por pessoa
+      (Redis)").
 - [ ] Subseções de "Estados e regras": pedido ao agente (estados; resposta a uma pergunta como
       pedido novo ou continuação), pergunta pendente (quando termina), mensagem (exclusão com
       menções, notificações e contadores; edição que acrescenta menção), consulta

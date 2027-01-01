@@ -3,6 +3,7 @@ import { validateEnv } from './env.schema.js';
 const REQUIRED = {
   DATABASE_URL: 'postgres://chat:chat@postgres:5432/chat',
   WEB_ORIGIN: 'http://localhost:3000',
+  REDIS_URL: 'redis://redis:6379/0',
 };
 
 describe('validateEnv', () => {
@@ -24,9 +25,16 @@ describe('validateEnv', () => {
     expect(config).toEqual({
       DATABASE_URL: 'postgres://chat:chat@postgres:5432/chat',
       WEB_ORIGIN: 'http://localhost:3000',
+      REDIS_URL: 'redis://redis:6379/0',
       PORT: 3000,
       LOG_LEVEL: 'info',
     });
+  });
+
+  it('falha com o nome da variável quando falta a REDIS_URL', () => {
+    const env = { DATABASE_URL: REQUIRED.DATABASE_URL, WEB_ORIGIN: REQUIRED.WEB_ORIGIN };
+
+    expect(() => validateEnv(env)).toThrow(/REDIS_URL/);
   });
 
   it('falha com o nome da variável quando o valor é inválido', () => {
