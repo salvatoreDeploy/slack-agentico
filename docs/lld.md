@@ -356,7 +356,10 @@ para a Mensagem (envio idempotente, edição, Não lidas, Menções e Resumo) fi
   o cliente informa no `auth` o `last_event_id`, o último evento durável que aplicou, e o servidor
   responde `sync`, com os eventos seguintes ou "perdido" (spec da F05, "Reconexão"). O `sync` sai no nome `sync` do Socket.IO, fora do envelope `event`,
   porque não é durável nem efêmero: `{ status: "replay", events }`, com os eventos no envelope de
-  sempre, ou `{ status: "lost" }`. Um `last_event_id` fora do formato vale como ausente.
+  sempre, ou `{ status: "lost" }`. Um `last_event_id` fora do formato vale como ausente. O cliente emite
+  `typing` e `typing_stopped`, com o `conversation_id` (spec da F05, "Aviso de digitando"); o
+  servidor confirma os dois pelo ack do Socket.IO, sem dados, também quando ignora a emissão, para
+  não revelar a Conversa.
 
 **Índice das rotas**
 
@@ -529,6 +532,8 @@ aparecer no endereço.
   leitura, confirmados depois dela, e as páginas anteriores ficam como estão.
 - O Histórico na tela é a junção das páginas com as Mensagens desta aba ainda não confirmadas (spec
   da F05, "Juntar o Histórico").
+- O Aviso de digitando fica no cache, numa chave por Conversa, sem leitura no servidor e fora da
+  revalidação do "perdido".
 - O `history.item_added` entra direto no cache do Histórico, sem nova requisição, sem repetir o
   item que a resposta do envio já pôs; a Conversa que não está no cache fica como está.
 - O `conversation.added` entra na lista de Canais ou na de Conversas diretas, na posição da ordem,

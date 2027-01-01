@@ -1,6 +1,6 @@
 # 07: Aviso de digitando
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** quem está com uma Conversa aberta vê quem está escrevendo nela: "Ana está
 digitando…", "Ana e Bruno estão digitando…" ou "Várias Pessoas estão digitando…". O aviso some
