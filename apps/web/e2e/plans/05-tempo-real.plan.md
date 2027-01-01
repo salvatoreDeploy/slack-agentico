@@ -199,3 +199,67 @@ Steps:
 2. Esperar a faixa de conexão.
 
 Expected: a página com a faixa não tem violações do axe-core.
+
+## 6. Aviso de digitando
+
+Cada cenário abre a Conversa em todas as páginas e espera o tempo real delas antes de escrever.
+
+### 6.1 digitando-aparece-e-some-ao-enviar
+
+**File:** `e2e/05-tempo-real/digitando-aparece-e-some-ao-enviar.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa.
+2. Num segundo contexto, entrar como a outra Pessoa e abrir o Canal.
+3. Abrir o Canal na página da Pessoa e escrever no campo de Mensagem, sem enviar.
+4. Enviar a Mensagem.
+
+Expected: a linha do Aviso de digitando da outra Pessoa mostra "<nome da Pessoa> está digitando…"
+e fica vazia depois do envio.
+
+### 6.2 digitando-duas-pessoas
+
+**File:** `e2e/05-tempo-real/digitando-duas-pessoas.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa, a outra Pessoa e a terceira Pessoa.
+2. Em dois contextos, entrar como a outra Pessoa e como a terceira e abrir o Canal.
+3. Abrir o Canal na página da Pessoa.
+4. Escrever no campo da outra Pessoa e, com o aviso dela na tela, no da terceira.
+
+Expected: a página da Pessoa mostra "<outra Pessoa> e <terceira Pessoa> estão digitando…".
+
+### 6.3 digitando-nao-aparece-para-si-mesma
+
+**File:** `e2e/05-tempo-real/digitando-nao-aparece-para-si-mesma.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa.
+2. Abrir o Canal em duas abas da Pessoa e, num segundo contexto, na página da outra Pessoa.
+3. Escrever na primeira aba da Pessoa e esperar o aviso dela na página da outra Pessoa.
+4. Escrever na página da outra Pessoa.
+
+Expected: a segunda aba da Pessoa mostra só "<outra Pessoa> está digitando…", sem o aviso da
+própria Pessoa.
+
+### 6.4 digitando-nao-move-o-campo
+
+**File:** `e2e/05-tempo-real/digitando-nao-move-o-campo.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa, com uma Mensagem gravada.
+2. Abrir o Canal nas duas páginas e medir a posição da Mensagem e do campo na página da Pessoa.
+3. Escrever na página da outra Pessoa.
+
+Expected: a linha do aviso, em `aria-live="polite"`, mostra o texto, e a Mensagem e o campo ficam
+na mesma posição.
+
+### 6.5 acessibilidade-aviso-de-digitando
+
+**File:** `e2e/05-tempo-real/acessibilidade-aviso-de-digitando.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa e abrir o Canal nas duas páginas.
+2. Escrever na página da outra Pessoa e esperar o aviso na página da Pessoa.
+
+Expected: a página da Pessoa com o aviso não tem violações do axe-core.

@@ -536,6 +536,11 @@ export async function failCreateChannel(page: Page): Promise<void> {
   await routeServerAction(page, "**/*", (route) => route.abort());
 }
 
+/** A linha do Aviso de digitando, acima do campo de Mensagem. */
+export function typingIndicatorOf(page: Page): Locator {
+  return page.getByRole("status", { name: "Aviso de digitando" });
+}
+
 /** A faixa de conexão, com o texto dela, no `role="status"` que a anuncia. */
 export function connectionBannerOf(page: Page): Locator {
   return page.getByRole("status").filter({ hasText: "Sem conexão. Tentando reconectar…" });

@@ -130,5 +130,20 @@ export interface HandshakeAuth {
   last_event_id?: string;
 }
 
+/** A carga dos dois eventos do cliente: a Conversa do campo de Mensagem. */
+export interface TypingPayload {
+  conversation_id: string;
+}
+
+/**
+ * Os eventos que o navegador emite, com o nome e a carga (spec da F05, "Aviso de digitando"). O
+ * servidor confirma cada um pelo ack do Socket.IO, sem dados, também quando ignora a emissão, para
+ * não revelar a Conversa (LLD, "Interfaces").
+ */
+export interface ClientEvents {
+  typing: (payload: TypingPayload, ack?: () => void) => void;
+  typing_stopped: (payload: TypingPayload, ack?: () => void) => void;
+}
+
 /** Compara dois identificadores `<ms>-<seq>` pela ordem de geração: negativo, zero ou positivo. */
 export declare function compareEventIds(a: string, b: string): number;

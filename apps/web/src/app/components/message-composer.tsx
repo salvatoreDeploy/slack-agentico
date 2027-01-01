@@ -2,6 +2,7 @@
 
 import { SendHorizontal } from "lucide-react";
 import { useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
+import { useTypingSignals } from "../hooks/use-typing";
 import { cn } from "../utils/cn";
 import { countGraphemes } from "../utils/graphemes";
 
@@ -15,6 +16,8 @@ const MESSAGE_MAX_LENGTH = 4000;
 const COUNTER_THRESHOLD = 200;
 
 interface MessageComposerProps {
+  /** A Conversa do campo, para o Aviso de digitando. */
+  conversationId: string;
   /** O texto do campo vazio, que é também o nome acessível: "Mensagem para #geral". */
   placeholder: string;
   onSend: (body: string) => void;
@@ -25,10 +28,12 @@ interface MessageComposerProps {
 /**
  * O composer da Conversa (design system, "MessageComposer"): Enter envia e Shift+Enter quebra a
  * linha. O contador aparece perto do `tamanho da Mensagem` e, acima dele, bloqueia o envio. Um
- * texto vazio depois do corte das pontas não envia.
+ * texto vazio depois do corte das pontas não envia. O texto e o envio emitem o Aviso de digitando,
+ * pelo `useTypingSignals`.
  */
-export function MessageComposer({ placeholder, onSend, inputRef }: MessageComposerProps) {
+export function MessageComposer({ conversationId, placeholder, onSend, inputRef }: MessageComposerProps) {
   const [body, setBody] = useState("");
+  const typing = useTypingSignals(conversationId);
   const trimmed = body.trim();
   // O tamanho em UTF-16 nunca é menor que o número de grafemas: abaixo do limiar, a contagem não
   // muda nada na tela e é dispensada a cada tecla.
@@ -44,6 +49,7 @@ export function MessageComposer({ placeholder, onSend, inputRef }: MessageCompos
     }
     onSend(trimmed);
     setBody("");
+    typing.sent();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -62,7 +68,10 @@ export function MessageComposer({ placeholder, onSend, inputRef }: MessageCompos
           placeholder={placeholder}
           rows={1}
           value={body}
-          onChange={(event) => setBody(event.target.value)}
+          onChange={(event) => {
+            setBody(event.target.value);
+            typing.changed(event.target.value);
+          }}
           onKeyDown={handleKeyDown}
           className="field-sizing-content max-h-60 min-h-10 resize-none bg-transparent px-3 pt-3 pb-1 text-body text-fg placeholder:text-fg-muted focus-visible:outline-none"
         />

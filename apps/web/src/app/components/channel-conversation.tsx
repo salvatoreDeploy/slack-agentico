@@ -11,6 +11,7 @@ import { DayDivider } from "./day-divider";
 import { InviteNoticeItem } from "./invite-notice-item";
 import { MessageComposer } from "./message-composer";
 import { MessageItem } from "./message-item";
+import { TypingIndicator } from "./typing-indicator";
 
 interface ChannelConversationProps {
   conversationId: string;
@@ -142,7 +143,10 @@ export function ChannelConversation({
       {closedNotice ? (
         <p className="border-t border-border px-5 pt-4 pb-6 text-center text-small text-fg-muted">{closedNotice}</p>
       ) : (
-        <MessageComposer placeholder={placeholder} onSend={send} inputRef={composerRef} />
+        <>
+          <TypingIndicator conversationId={conversationId} />
+          <MessageComposer conversationId={conversationId} placeholder={placeholder} onSend={send} inputRef={composerRef} />
+        </>
       )}
     </>
   );

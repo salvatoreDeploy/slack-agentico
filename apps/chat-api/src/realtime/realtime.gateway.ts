@@ -1,12 +1,31 @@
 import { Inject, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { OnGatewayConnection, OnGatewayInit, WebSocketGateway } from '@nestjs/websockets';
+import {
+  Ack,
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  OnGatewayInit,
+  SubscribeMessage,
+  WebSocketGateway,
+} from '@nestjs/websockets';
 import { ClsService } from 'nestjs-cls';
-import type { ConnectionRefusal, HandshakeAuth, SyncName, SyncPayload } from 'chat-events';
+import type {
+  ClientEvents,
+  ConnectionRefusal,
+  HandshakeAuth,
+  SyncName,
+  SyncPayload,
+  TypingPayload,
+} from 'chat-events';
 import type { ExtendedError, Server, Socket } from 'socket.io';
 import { realtimeConfig } from '../config/realtime.config.js';
-import { EventsService, personRoom, sessionRoom } from '../events/events.service.js';
+import { ConversationNotFoundError } from '../conversations/conversations.errors.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
+import { EventsService, messageOf, personRoom, sessionRoom } from '../events/events.service.js';
 import { Person } from '../people/person.entity.js';
+import { Public } from '../sessions/public.decorator.js';
 import { UnauthenticatedError } from '../sessions/sessions.errors.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { SESSION_CHECK_INTERVAL_MS } from './realtime-rules.js';
@@ -27,23 +46,37 @@ class ForeignOriginError extends Error {}
 interface SocketData {
   person: Person;
   sessionId: string;
+  /** As Conversas em que a participação já foi conferida: no MVP, ninguém deixa de participar. */
+  participations: Set<string>;
+  /** As Conversas do último `typing` sem `typing_stopped`, avisadas como paradas na queda. */
+  typingIn: Set<string>;
+  /** O fim do último passo do Aviso de digitando, para os seguintes rodarem na ordem em que chegaram. */
+  typingQueue: Promise<void>;
 }
 
 /** O que o gateway emite direto ao socket, fora das salas. */
 type SocketEvents = Record<SyncName, (sync: SyncPayload) => void>;
 
-type RealtimeSocket = Socket<object, SocketEvents, object, SocketData>;
+type RealtimeSocket = Socket<ClientEvents, SocketEvents, object, SocketData>;
+
+/** O `conversation_id` da carga de um evento do cliente, ou `null` fora da forma. */
+function conversationIdOf(payload: unknown): string | null {
+  const id = (payload as Partial<TypingPayload> | null)?.conversation_id;
+  return typeof id === 'string' ? id : null;
+}
 
 /**
  * A conexão do WebSocket (LLD, "Tempo real"). O handshake confere a origem da web e a Sessão do
  * cookie antes de aceitar; o socket aceito entra nas salas da Pessoa e da Sessão. O servidor vai
  * para o `EventsService`, que publica nas salas. A cada `intervalo da conferência das Sessões
  * conectadas`, o gateway encerra as conexões das Sessões que deixaram de valer fora de uma requisição
- * (LLD, "Processos de segundo plano").
+ * (LLD, "Processos de segundo plano"). O `@Public()` tira os eventos do cliente do `SessionGuard`, que
+ * lê a requisição HTTP: a Sessão da conexão já foi conferida no handshake.
  */
+@Public()
 @WebSocketGateway()
 export class RealtimeGateway
-  implements OnGatewayInit<Server>, OnGatewayConnection<RealtimeSocket>, OnModuleDestroy
+  implements OnGatewayInit<Server>, OnGatewayConnection<RealtimeSocket>, OnGatewayDisconnect<RealtimeSocket>, OnModuleDestroy
 {
   private readonly logger = new Logger(RealtimeGateway.name);
   private server: Server | null = null;
@@ -52,6 +85,7 @@ export class RealtimeGateway
   constructor(
     @Inject(realtimeConfig.KEY) private readonly config: ConfigType<typeof realtimeConfig>,
     private readonly sessions: SessionsService,
+    private readonly conversations: ConversationsService,
     private readonly events: EventsService,
     private readonly cls: ClsService,
   ) {}
@@ -100,6 +134,15 @@ export class RealtimeGateway
     socket.emit(SYNC_NAME, sync);
   }
 
+  /** Na queda da conexão, as Conversas em que ela escrevia recebem `typing.stopped`. */
+  handleDisconnect(socket: RealtimeSocket): void {
+    void this.inTypingOrder(socket, async () => {
+      for (const conversationId of socket.data.typingIn) {
+        await this.announceStopped(socket, conversationId);
+      }
+    });
+  }
+
   /**
    * A conferência das Sessões conectadas: junta os ids das Sessões das conexões abertas, pergunta
    * numa leitura só quais ainda valem, sem renovar, e encerra as outras com `session.ended`. Uma
@@ -130,5 +173,101 @@ export class RealtimeGateway
     const { person, sessionId } = await this.cls.run(() => this.sessions.authenticateCookie(cookie));
     socket.data.person = person;
     socket.data.sessionId = sessionId;
+    socket.data.participations = new Set();
+    socket.data.typingIn = new Set();
+    socket.data.typingQueue = Promise.resolve();
+  }
+
+  /**
+   * O `typing` do cliente (spec da F05, "Aviso de digitando"): repassado como `typing.started` aos
+   * outros Participantes, se a Pessoa participa. O ack sai sem dados depois de repassar ou ignorar,
+   * para a confirmação não revelar a Conversa (LLD, "Interfaces").
+   */
+  @SubscribeMessage('typing')
+  async typing(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() payload: unknown, @Ack() ack?: () => void): Promise<void> {
+    await this.inTypingOrder(socket, () => this.startTyping(socket, conversationIdOf(payload)));
+    ack?.();
+  }
+
+  /** O `typing_stopped` do cliente, repassado só numa Conversa em que a conexão escrevia. O ack, como o do `typing`. */
+  @SubscribeMessage('typing_stopped')
+  async typingStopped(
+    @ConnectedSocket() socket: RealtimeSocket,
+    @MessageBody() payload: unknown,
+    @Ack() ack?: () => void,
+  ): Promise<void> {
+    await this.inTypingOrder(socket, async () => {
+      const conversationId = conversationIdOf(payload);
+      if (conversationId !== null && socket.data.typingIn.delete(conversationId)) {
+        await this.announceStopped(socket, conversationId);
+      }
+    });
+    ack?.();
+  }
+
+  /**
+   * Roda o passo do Aviso de digitando depois dos anteriores da mesma conexão. Sem a fila, um
+   * `typing_stopped` ou a queda que chega enquanto o `typing` ainda consulta o banco não acharia a
+   * Conversa, e o `typing.started` sairia depois, sem nada que o encerre. O passo nunca lança.
+   */
+  private inTypingOrder(socket: RealtimeSocket, step: () => Promise<void>): Promise<void> {
+    socket.data.typingQueue = socket.data.typingQueue.then(step);
+    return socket.data.typingQueue;
+  }
+
+  private async startTyping(socket: RealtimeSocket, conversationId: string | null): Promise<void> {
+    try {
+      if (conversationId === null || !(await this.participates(socket, conversationId))) {
+        return;
+      }
+      socket.data.typingIn.add(conversationId);
+      const { id, name } = socket.data.person;
+      this.events.emitEphemeral(
+        'typing.started',
+        { conversation_id: conversationId, person: { id, name } },
+        await this.othersIn(conversationId, id),
+      );
+    } catch (error) {
+      this.logger.warn(`O Aviso de digitando não foi repassado: ${messageOf(error)}`);
+    }
+  }
+
+  private async announceStopped(socket: RealtimeSocket, conversationId: string): Promise<void> {
+    const personId = socket.data.person.id;
+    try {
+      this.events.emitEphemeral(
+        'typing.stopped',
+        { conversation_id: conversationId, person_id: personId },
+        await this.othersIn(conversationId, personId),
+      );
+    } catch (error) {
+      this.logger.warn(`O fim do Aviso de digitando não foi repassado: ${messageOf(error)}`);
+    }
+  }
+
+  /**
+   * Se a Pessoa da conexão participa da Conversa. A participação conferida fica guardada; a recusa
+   * não, para o Convite recebido depois valer.
+   */
+  private async participates(socket: RealtimeSocket, conversationId: string): Promise<boolean> {
+    if (socket.data.participations.has(conversationId)) {
+      return true;
+    }
+    try {
+      await this.cls.run(() => this.conversations.assertParticipant(conversationId, socket.data.person.id));
+    } catch (error) {
+      if (error instanceof ConversationNotFoundError) {
+        return false;
+      }
+      throw error;
+    }
+    socket.data.participations.add(conversationId);
+    return true;
+  }
+
+  /** Os Participantes da Conversa, menos a Pessoa: nenhuma aba dela recebe o próprio aviso. */
+  private async othersIn(conversationId: string, personId: string): Promise<string[]> {
+    const ids = await this.cls.run(() => this.conversations.listParticipantIds(conversationId));
+    return ids.filter((id) => id !== personId);
   }
 }
