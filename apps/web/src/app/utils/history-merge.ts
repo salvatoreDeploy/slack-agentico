@@ -56,6 +56,18 @@ export function withServerPage(pages: HistoryPage[] | undefined, serverPage: His
 }
 
 /**
+ * Acrescenta a página anterior à do item mais antigo `before`. Se as páginas do cache mudaram
+ * enquanto ela era lida (a revalidação do `lost` descarta as anteriores), a página não cabe mais e
+ * fica de fora.
+ */
+export function withOlderPage(pages: HistoryPage[] | undefined, before: string, olderPage: HistoryPage): HistoryPage[] | undefined {
+  if (pages?.at(-1)?.messages[0]?.id !== before) {
+    return pages;
+  }
+  return [...pages, olderPage];
+}
+
+/**
  * Junta as páginas do Histórico e as Mensagens desta aba ainda não confirmadas (spec da F05, "Juntar
  * o Histórico"). Cada item aparece uma vez, pela identidade. Os confirmados ficam em ordem de id (UUID
  * v7, a ordem de recebimento pelo servidor), e os pendentes no fim, na ordem de envio.

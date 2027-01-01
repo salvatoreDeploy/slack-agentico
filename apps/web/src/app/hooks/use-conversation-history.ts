@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import useSWRInfinite from "swr/infinite";
 import { listHistoryPage } from "../actions/list-history-page";
 import { useRealtime } from "../components/realtime-provider";
-import { withServerPage, type HistoryPage } from "../utils/history-merge";
+import { withOlderPage, withServerPage, type HistoryPage } from "../utils/history-merge";
 import { historyKeyLoader } from "../utils/swr-keys";
 import { useSeedFromServer } from "./use-seed-from-server";
 
@@ -17,6 +17,10 @@ import { useSeedFromServer } from "./use-seed-from-server";
  * Quando o tempo real não sabe o que a aba perdeu (o `lost`), a primeira página é lida de novo e toma
  * o lugar das páginas do cache, com os itens confirmados depois da leitura, e as anteriores saem
  * (LLD, "Leituras e tempo real").
+ *
+ * A página anterior é lida pela Server Action e acrescentada às páginas do cache, sem o `setSize`:
+ * ele montaria as páginas de novo pelo cache de cada uma, e a mais recente, que veio do Server
+ * Component, seria lida de novo e perderia os itens do tempo real.
  */
 export function useConversationHistory(conversationId: string, initialPage: HistoryPage, returnPath: string) {
   const response = useSWRInfinite(
@@ -54,5 +58,33 @@ export function useConversationHistory(conversationId: string, initialPage: Hist
       }),
     [onLost, conversationId, returnPath, mutate],
   );
-  return response;
+  const [older, setOlder] = useState<OlderPageState>("idle");
+  const isLoadingOlder = useRef(false);
+  const loadOlder = useCallback(
+    (before: string) => {
+      if (isLoadingOlder.current) {
+        return;
+      }
+      isLoadingOlder.current = true;
+      setOlder("loading");
+      listHistoryPage(conversationId, before, returnPath)
+        .then((result) => {
+          if (result.status !== "ok") {
+            throw new Error("A Conversa não foi encontrada.");
+          }
+          void mutate((current) => withOlderPage(current, before, result), { revalidate: false });
+          setOlder("idle");
+        })
+        .catch(() => setOlder("failed"))
+        .finally(() => {
+          isLoadingOlder.current = false;
+        });
+    },
+    [conversationId, returnPath, mutate],
+  );
+  // Só os campos que a lista usa: ler os outros getters do SWR faria a lista renderizar a cada mudança deles.
+  return { data: response.data, mutate, older, loadOlder };
 }
+
+/** A leitura da página anterior: nenhuma em curso, em curso ou a última falhou. */
+export type OlderPageState = "idle" | "loading" | "failed";

@@ -61,7 +61,7 @@ export default async function DirectConversationPage({ params }: PageProps<"/con
         returnPath={directConversationPath(conversation.id)}
         author={me.person}
         initialPage={page}
-        intro={page.hasMore || !counterpart ? null : <DirectConversationIntro counterpart={counterpart} isSelf={isSelf} />}
+        intro={counterpart ? <DirectConversationIntro counterpart={counterpart} isSelf={isSelf} /> : null}
         closedNotice={counterpart ? undefined : CLOSED_NOTICE}
       />
     </>
