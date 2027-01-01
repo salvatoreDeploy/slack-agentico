@@ -917,14 +917,18 @@ export async function holdOlderPages(
   };
 }
 
-/** Rola o Histórico para cima com a roda do mouse até `done` valer, uma volta por tentativa do `expect.poll`. */
+/**
+ * Rola o Histórico para cima com a roda do mouse até `done` valer, uma volta por tentativa do
+ * `expect.poll`. O prazo é maior que o padrão: com a suíte em paralelo, a página pode demorar a
+ * hidratar e a montar o sentinela.
+ */
 export async function wheelHistoryUntil(page: Page, done: () => Promise<boolean> | boolean): Promise<void> {
   await historyScrollerOf(page).hover();
   await expect
     .poll(async () => {
       await page.mouse.wheel(0, -600);
       return done();
-    })
+    }, { timeout: 15_000 })
     .toBe(true);
 }
 

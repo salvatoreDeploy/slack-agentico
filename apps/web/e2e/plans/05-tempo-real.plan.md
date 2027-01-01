@@ -299,11 +299,12 @@ Expected: a Mensagem 10 entra acima.
 Steps:
 1. Abrir o Canal com as páginas anteriores seguradas e rolar até a página anterior ser pedida.
 2. Fazer a leitura falhar.
-3. Soltar as leituras e acionar "Tentar de novo".
+3. Soltar as leituras e acionar "Tentar de novo" com o Enter.
 
 Expected: durante a leitura, o topo mostra "Carregando mensagens anteriores"; na falha, "Não foi
 possível carregar as mensagens anteriores." e "Tentar de novo", com as Mensagens 11 e 60 na lista e
-sem o começo do Canal; depois do "Tentar de novo", a Mensagem 10 entra.
+sem o começo do Canal; depois do "Tentar de novo", acionado pelo teclado, a Mensagem 10 entra, e o
+foco fica no Histórico.
 
 ### 7.4 historico-mostra-o-comeco-no-fim
 
@@ -368,3 +369,26 @@ Steps:
 2. Rodar o axe-core na página da Pessoa.
 
 Expected: nenhuma violação.
+
+### 7.10 novas-mensagens-com-envio-que-falhou
+
+**File:** `e2e/05-tempo-real/novas-mensagens-com-envio-que-falhou.spec.ts`
+
+Steps:
+1. Como no 7.5, até a Pessoa ler acima.
+2. Fazer o envio da Pessoa falhar, enviar uma Mensagem e voltar a ler acima.
+3. Enviar uma Mensagem pela outra Pessoa.
+
+Expected: a pílula aparece, mesmo com a Mensagem não enviada no fim da lista.
+
+### 7.11 novas-mensagens-sem-ancoragem-do-navegador
+
+**File:** `e2e/05-tempo-real/novas-mensagens-sem-ancoragem-do-navegador.spec.ts`
+
+Steps:
+1. Desligar a ancoragem da rolagem do navegador (`overflow-anchor: none`) em cada página aberta,
+   como no Safari.
+2. Como no 7.5, até a Pessoa ler acima, e medir a posição da Mensagem 45.
+3. Enviar uma Mensagem pela outra Pessoa.
+
+Expected: a Mensagem 45 fica na mesma posição.

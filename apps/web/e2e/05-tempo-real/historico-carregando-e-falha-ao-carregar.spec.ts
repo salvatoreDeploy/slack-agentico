@@ -3,6 +3,7 @@
 import {
   channelIntroOf,
   expect,
+  historyScrollerOf,
   holdOlderPages,
   insertMessages,
   numberedMessageOf,
@@ -12,7 +13,7 @@ import {
 } from "../fixtures";
 
 test.describe("Histórico paginado", () => {
-  test("o topo mostra o carregamento e, na falha, Tentar de novo, sem perder as Mensagens mostradas", async ({
+  test("o topo mostra o carregamento e, na falha, Tentar de novo, sem perder as Mensagens mostradas nem o foco", async ({
     loggedInPage: page,
     database,
     person,
@@ -33,7 +34,10 @@ test.describe("Histórico paginado", () => {
     await expect(numberedMessageOf(page, channel, 60)).toBeAttached();
     await expect(channelIntroOf(page, channel)).toHaveCount(0);
     await older.release();
-    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await page.getByRole("button", { name: "Tentar de novo" }).focus();
+    await page.keyboard.press("Enter");
     await expect(numberedMessageOf(page, channel, 10)).toBeAttached();
+    // O botão sai com a nova leitura, e o foco fica no Histórico, e não no começo da página.
+    await expect(historyScrollerOf(page)).toBeFocused();
   });
 });

@@ -42,16 +42,20 @@ export function withConfirmed(pages: HistoryPage[] | undefined, item: HistoryIte
 /**
  * Põe uma leitura nova do servidor no lugar da página mais recente do cache (spec da F05, "BFF e
  * telas"). Ficam os itens do cache mais novos que a leitura, confirmados depois que ela foi feita, e
- * as páginas anteriores, como estão.
+ * as páginas anteriores, como estão. Com páginas anteriores no cache, ficam também os itens da mais
+ * recente anteriores à leitura: sem eles, a próxima página do cache começaria depois de um buraco.
  */
 export function withServerPage(pages: HistoryPage[] | undefined, serverPage: HistoryPage): HistoryPage[] {
   if (!pages?.length) {
     return [serverPage];
   }
   const [newest, ...older] = pages;
+  const serverOldest = serverPage.messages[0]?.id;
   const serverNewest = serverPage.messages.at(-1)?.id;
   const confirmedLater = newest.messages.filter(({ id }) => serverNewest === undefined || id > serverNewest);
-  const merged = { ...serverPage, messages: [...serverPage.messages, ...confirmedLater] };
+  const beforeRead =
+    older.length > 0 && serverOldest !== undefined ? newest.messages.filter(({ id }) => id < serverOldest) : [];
+  const merged = { ...serverPage, messages: [...beforeRead, ...serverPage.messages, ...confirmedLater] };
   return [merged, ...older];
 }
 

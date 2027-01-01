@@ -155,8 +155,16 @@ export function ChannelConversation({
     return listed.map((entry, index) => ({ ...entry, date: dates[index], startsDay: days[index] !== days[index - 1] }));
   }, [pages, pending]);
   const now = new Date();
-  const lastRow = rows.at(-1);
-  const { hasNewItems, scrollToEnd } = useHistoryScroll(scrollerRef, lastRow && itemKey(lastRow.item));
+  // O último item confirmado: as Mensagens desta aba enviando ou com falha ficam sempre no fim e
+  // esconderiam os itens que chegam antes delas.
+  const lastConfirmed = rows.findLast(({ status }) => status === "sent");
+  const { hasNewItems, scrollToEnd } = useHistoryScroll(scrollerRef, lastConfirmed && itemKey(lastConfirmed.item));
+
+  /** "Tentar de novo" no topo: o botão sai com a nova leitura, e o foco vai ao Histórico, onde a Pessoa estava. */
+  function retryOlder(before: string) {
+    scrollerRef.current?.focus({ preventScroll: true });
+    loadOlder(before);
+  }
 
   /** A pílula leva ao fim e o foco ao campo de Mensagem, onde a Pessoa continua; sem campo, ao Histórico. */
   function goToEnd() {
@@ -176,7 +184,7 @@ export function ChannelConversation({
         >
           <div className="flex flex-col pb-2">
             <div ref={sentinelRef} aria-hidden />
-            {oldestId && <HistoryTop state={older} onRetry={() => loadOlder(oldestId)} />}
+            {oldestId && <HistoryTop state={older} onRetry={() => retryOlder(oldestId)} />}
             {lastPage.hasMore ? null : intro}
             <ol aria-label={listLabel} className="flex flex-col">
               {rows.map(({ item, status, date, startsDay }) => (
