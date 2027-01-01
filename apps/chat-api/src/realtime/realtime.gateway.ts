@@ -2,7 +2,7 @@ import { Inject, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway } from '@nestjs/websockets';
 import { ClsService } from 'nestjs-cls';
-import type { ConnectionRefusal } from 'chat-events';
+import type { ConnectionRefusal, HandshakeAuth, SyncName, SyncPayload } from 'chat-events';
 import type { ExtendedError, Server, Socket } from 'socket.io';
 import { realtimeConfig } from '../config/realtime.config.js';
 import { EventsService, personRoom, sessionRoom } from '../events/events.service.js';
@@ -17,6 +17,9 @@ const UNAUTHENTICATED: ConnectionRefusal = 'unauthenticated';
 /** A recusa da origem errada e do erro inesperado, que não é fim da Sessão (LLD, "Segurança"). */
 const CONNECTION_REFUSED: ConnectionRefusal = 'connection_refused';
 
+/** O nome da resposta a cada conexão, fora do envelope dos eventos (LLD, "Interfaces"). */
+const SYNC_NAME: SyncName = 'sync';
+
 /** A origem do handshake não é a da web. */
 class ForeignOriginError extends Error {}
 
@@ -26,7 +29,10 @@ interface SocketData {
   sessionId: string;
 }
 
-type RealtimeSocket = Socket<object, object, object, SocketData>;
+/** O que o gateway emite direto ao socket, fora das salas. */
+type SocketEvents = Record<SyncName, (sync: SyncPayload) => void>;
+
+type RealtimeSocket = Socket<object, SocketEvents, object, SocketData>;
 
 /**
  * A conexão do WebSocket (LLD, "Tempo real"). O handshake confere a origem da web e a Sessão do
@@ -79,8 +85,19 @@ export class RealtimeGateway
     clearInterval(this.checkTimer);
   }
 
+  /**
+   * Põe a conexão nas salas e, depois, responde o `sync` com o que ela perdeu desde o
+   * `last_event_id` do handshake (spec da F05, "Reconexão"). Um evento publicado entre as duas
+   * chega pelos dois caminhos, e o cliente o descarta pelo identificador.
+   */
   async handleConnection(socket: RealtimeSocket): Promise<void> {
     await socket.join([personRoom(socket.data.person.id), sessionRoom(socket.data.sessionId)]);
+    const { last_event_id: lastEventId } = socket.handshake.auth as HandshakeAuth;
+    const sync = await this.events.readSince(
+      socket.data.person.id,
+      typeof lastEventId === 'string' ? lastEventId : undefined,
+    );
+    socket.emit(SYNC_NAME, sync);
   }
 
   /**

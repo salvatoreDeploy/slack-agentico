@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import type { ChatEvent, EventName } from 'chat-events';
+import type { ChatEvent, EventName, HandshakeAuth, SyncName, SyncPayload } from 'chat-events';
 import { io, Socket } from 'socket.io-client';
 import { sessionCookie } from './auth-routes.js';
 import { TEST_WEB_ORIGIN } from './test-web-origin.js';
@@ -10,38 +10,70 @@ const WAIT_MS = 2_000;
 /** O nome em que todo evento do protocolo chega. */
 const EVENT_NAME: EventName = 'event';
 
+/** O nome da resposta do servidor a cada conexão. */
+const SYNC_NAME: SyncName = 'sync';
+
 export interface ConnectOptions {
   /** O cabeçalho `Origin` do handshake; o padrão é o `WEB_ORIGIN` dos testes. */
   origin?: string;
+  /** O `last_event_id` do handshake, o último evento que a conexão anterior aplicou. */
+  lastEventId?: string;
+}
+
+/** Um socket aceito e o `sync` que o servidor respondeu a ele. */
+export interface SyncedSocket {
+  socket: Socket;
+  sync: SyncPayload;
 }
 
 /**
  * Abre um socket na aplicação com o cookie de sessão do `token` (sem cookie quando `null`) e
- * resolve quando a API aceita a conexão. Rejeita com o erro do handshake quando ela recusa. Quem
+ * resolve com o `sync`, que o servidor emite depois de pôr a conexão nas salas: a partir daí, o
+ * socket recebe o que for publicado. Rejeita com o erro do handshake quando a API recusa. Quem
  * chama fecha o socket no fim do teste.
  */
+export async function connectWithSync(
+  app: INestApplication,
+  token: string | null,
+  options: ConnectOptions = {},
+): Promise<SyncedSocket> {
+  const headers: Record<string, string> = { origin: options.origin ?? TEST_WEB_ORIGIN };
+  if (token !== null) {
+    headers.cookie = sessionCookie(token);
+  }
+  const auth: HandshakeAuth = options.lastEventId === undefined ? {} : { last_event_id: options.lastEventId };
+  const socket = io(await app.getUrl(), {
+    transports: ['websocket'],
+    extraHeaders: headers,
+    auth,
+    reconnection: false,
+    timeout: WAIT_MS,
+  });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.close();
+      reject(new Error(`o sync não chegou em ${WAIT_MS} ms`));
+    }, WAIT_MS);
+    socket.once(SYNC_NAME, (sync: SyncPayload) => {
+      clearTimeout(timer);
+      resolve({ socket, sync });
+    });
+    socket.once('connect_error', (error) => {
+      clearTimeout(timer);
+      socket.close();
+      reject(error);
+    });
+  });
+}
+
+/** Como o `connectWithSync`, só com o socket. */
 export async function connectSocket(
   app: INestApplication,
   token: string | null,
   options: ConnectOptions = {},
 ): Promise<Socket> {
-  const headers: Record<string, string> = { origin: options.origin ?? TEST_WEB_ORIGIN };
-  if (token !== null) {
-    headers.cookie = sessionCookie(token);
-  }
-  const socket = io(await app.getUrl(), {
-    transports: ['websocket'],
-    extraHeaders: headers,
-    reconnection: false,
-    timeout: WAIT_MS,
-  });
-  return new Promise((resolve, reject) => {
-    socket.once('connect', () => resolve(socket));
-    socket.once('connect_error', (error) => {
-      socket.close();
-      reject(error);
-    });
-  });
+  const { socket } = await connectWithSync(app, token, options);
+  return socket;
 }
 
 /** O próximo evento do protocolo que chega no socket; falha se nada chega no prazo. */

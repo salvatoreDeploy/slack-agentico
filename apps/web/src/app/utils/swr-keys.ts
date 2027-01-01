@@ -12,9 +12,16 @@ export const CHANNELS_KEY = ["channels"] as const;
 /** A lista de Conversas diretas da barra lateral. */
 export const DIRECT_CONVERSATIONS_KEY = ["direct-conversations"] as const;
 
+const PARTICIPANT_COUNT = "participant-count";
+
 /** A contagem de Participantes do Canal privado, no cabeçalho. */
 export function participantCountKey(conversationId: string) {
-  return ["participant-count", conversationId] as const;
+  return [PARTICIPANT_COUNT, conversationId] as const;
+}
+
+/** Se a chave é a de uma contagem de Participantes, para revalidar todas de uma vez. */
+export function isParticipantCountKey(key: unknown): boolean {
+  return Array.isArray(key) && key[0] === PARTICIPANT_COUNT;
 }
 
 /** Uma página do Histórico de uma Conversa: a mais recente sem `before`, ou a anterior a esse id. */

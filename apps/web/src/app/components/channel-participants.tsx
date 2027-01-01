@@ -2,7 +2,9 @@
 
 import { Users } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { readParticipantCount } from "../actions/read-participant-count";
 import { useServerSeededSWR } from "../hooks/use-server-seeded-swr";
 import type { Participant } from "../services/chat-api";
 import { participantCountKey } from "../utils/swr-keys";
@@ -29,7 +31,8 @@ type View = "participants" | "invite";
  * (spec da F03, "BFF e telas"). "Convidar pessoas" troca a lista pelo diálogo de Convite, no mesmo
  * `Dialog`: o Radix fecha pelo Esc e devolve o foco ao botão da contagem, inclusive depois do
  * Convite. A lista nova vem da página revalidada pelo Convite; a contagem, do cache do SWR, que o
- * `conversation.participant_count_changed` muda também na página dos outros Participantes.
+ * `conversation.participant_count_changed` muda também na página dos outros Participantes, e que a
+ * revalidação de depois de uma queda lê de novo.
  */
 export function ChannelParticipants({
   conversationId,
@@ -38,7 +41,10 @@ export function ChannelParticipants({
   participants,
   viewerId,
 }: ChannelParticipantsProps) {
-  const { data: count = serverCount } = useServerSeededSWR(participantCountKey(conversationId), serverCount);
+  const pathname = usePathname();
+  const { data: count = serverCount } = useServerSeededSWR(participantCountKey(conversationId), serverCount, () =>
+    readParticipantCount(conversationId, pathname),
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState<View>("participants");
 

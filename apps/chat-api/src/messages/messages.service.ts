@@ -114,19 +114,26 @@ export class MessagesService {
     return this.events.publishAfterCommit(`A Mensagem ${message.id} não foi publicada.`, async () => {
       const personIds = await this.conversations.listParticipantIds(conversationId);
       const item = historyItemResponse({ kind: 'text', message });
-      this.events.publish('history.item_added', { conversation_id: conversationId, item }, personIds);
+      await this.events.publish('history.item_added', { conversation_id: conversationId, item }, personIds);
       if (!isFirstDirect) {
         return;
       }
       const items = await Promise.all(
         personIds.map((personId) => this.conversations.findDirectConversationItem(conversationId, personId)),
       );
-      items.forEach((direct, index) => {
-        if (direct) {
-          const conversation = DirectConversationListItemResponse.of(direct);
-          this.events.publish('conversation.added', { conversation }, [personIds[index]]);
-        }
-      });
+      await Promise.all(
+        items.flatMap((direct, index) =>
+          direct
+            ? [
+                this.events.publish(
+                  'conversation.added',
+                  { conversation: DirectConversationListItemResponse.of(direct) },
+                  [personIds[index]],
+                ),
+              ]
+            : [],
+        ),
+      );
     });
   }
 
