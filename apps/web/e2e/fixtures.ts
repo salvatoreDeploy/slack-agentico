@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test as base, expect, type Locator, type Page, type Request, type Route, type WebSocket } from "@playwright/test";
+import { test as base, expect, type Browser, type Locator, type Page, type Request, type Route, type WebSocket } from "@playwright/test";
 import pg from "pg";
 
 /** Senha de teste das Pessoas criadas pela fixture `person`. */
@@ -723,6 +723,19 @@ export async function realtimeOf(page: Page): Promise<WebSocket> {
   const socket = await page.waitForEvent("websocket", (ws) => isRealtimeUrl(ws.url()));
   await socket.waitForEvent("framesent", { predicate: (frame) => frame.payload === UPGRADE_PACKET });
   return socket;
+}
+
+/**
+ * Entra como a Pessoa num contexto novo do navegador e espera a casca com o tempo real pronto. Quem
+ * chama fecha o contexto no fim, pelo `page.context().close()`.
+ */
+export async function signInWithRealtime(browser: Browser, person: TestPerson): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  const realtime = realtimeOf(page);
+  await signIn(page, person);
+  await expectGeral(page);
+  await realtime;
+  return page;
 }
 
 /** Espera um quadro do WebSocket do tempo real com o texto. */

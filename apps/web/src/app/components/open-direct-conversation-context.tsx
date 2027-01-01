@@ -7,8 +7,6 @@ interface OpenDirectConversationState {
   /** A Conversa direta aberta na página, registrada por ela. */
   open: DirectConversationListItem | null;
   setOpen: (update: (current: DirectConversationListItem | null) => DirectConversationListItem | null) => void;
-  /** Os ids das Conversas diretas que vieram da API para a barra lateral. */
-  listedIds: ReadonlySet<string>;
 }
 
 const OpenDirectConversationContext = createContext<OpenDirectConversationState | null>(null);
@@ -21,38 +19,20 @@ function useOpenDirectConversationState(): OpenDirectConversationState {
   return state;
 }
 
-interface OpenDirectConversationProviderProps {
-  listedIds: string[];
-  children: ReactNode;
-}
-
 /**
  * Guarda a Conversa direta aberta, para a barra lateral mostrar a linha dela enquanto a API ainda
  * não a traz, porque ela não tem Mensagem (spec da F04, "Barra lateral"). Nada é gravado: ao sair
  * da Conversa, a linha some.
  */
-export function OpenDirectConversationProvider({ listedIds, children }: OpenDirectConversationProviderProps) {
+export function OpenDirectConversationProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<DirectConversationListItem | null>(null);
-  const listedKey = listedIds.join(",");
-  const value = useMemo(
-    () => ({ open, setOpen, listedIds: new Set(listedKey === "" ? [] : listedKey.split(",")) }),
-    [open, listedKey],
-  );
+  const value = useMemo(() => ({ open, setOpen }), [open]);
   return <OpenDirectConversationContext value={value}>{children}</OpenDirectConversationContext>;
 }
 
 /** A Conversa direta aberta na página, ou `null` fora de uma. */
 export function useOpenDirectConversation(): DirectConversationListItem | null {
   return useOpenDirectConversationState().open;
-}
-
-/**
- * Se a Conversa é a direta aberta e ainda fora da lista da API: a primeira Mensagem nela revalida a
- * casca, para a linha passar a vir da API.
- */
-export function useIsUnlistedDirectConversation(conversationId: string): boolean {
-  const { open, listedIds } = useOpenDirectConversationState();
-  return open?.id === conversationId && !listedIds.has(conversationId);
 }
 
 /** Registra a Conversa direta da página enquanto ela está aberta. */

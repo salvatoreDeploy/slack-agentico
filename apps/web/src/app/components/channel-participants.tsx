@@ -3,7 +3,9 @@
 import { Users } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
+import { useServerSeededSWR } from "../hooks/use-server-seeded-swr";
 import type { Participant } from "../services/chat-api";
+import { participantCountKey } from "../utils/swr-keys";
 import { Avatar } from "./avatar";
 import { Button } from "./button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "./dialog";
@@ -12,7 +14,7 @@ import { INVITE_HISTORY_NOTICE, InvitePeopleDialog } from "./invite-people-dialo
 interface ChannelParticipantsProps {
   conversationId: string;
   channelName: string;
-  /** A `participant_count` da Conversa, que o botão mostra. */
+  /** A `participant_count` da Conversa na página, o dado inicial da contagem que o botão mostra. */
   count: number;
   participants: Participant[];
   /** A Pessoa da Sessão, que a lista marca com "(você)". */
@@ -26,15 +28,17 @@ type View = "participants" | "invite";
  * A contagem de Participantes do cabeçalho do Canal privado, que abre "Participantes de #nome"
  * (spec da F03, "BFF e telas"). "Convidar pessoas" troca a lista pelo diálogo de Convite, no mesmo
  * `Dialog`: o Radix fecha pelo Esc e devolve o foco ao botão da contagem, inclusive depois do
- * Convite. A contagem e a lista novas vêm da página revalidada pelo Convite.
+ * Convite. A lista nova vem da página revalidada pelo Convite; a contagem, do cache do SWR, que o
+ * `conversation.participant_count_changed` muda também na página dos outros Participantes.
  */
 export function ChannelParticipants({
   conversationId,
   channelName,
-  count,
+  count: serverCount,
   participants,
   viewerId,
 }: ChannelParticipantsProps) {
+  const { data: count = serverCount } = useServerSeededSWR(participantCountKey(conversationId), serverCount);
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState<View>("participants");
 

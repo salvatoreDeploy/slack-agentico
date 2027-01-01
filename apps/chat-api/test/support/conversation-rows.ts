@@ -13,13 +13,15 @@ export interface ChannelRow {
 export async function insertChannel(
   options: {
     prefix?: string;
+    /** O nome exato, no lugar do prefixo com o fim do id; quem passa garante que é único. */
+    name?: string;
     createdBy?: string;
     participants?: string[];
     type?: 'public_channel' | 'private_channel';
   } = {},
 ): Promise<ChannelRow> {
   const id = uuidv7();
-  const name = `${options.prefix ?? 'canal'}-${id.slice(-12)}`;
+  const name = options.name ?? `${options.prefix ?? 'canal'}-${id.slice(-12)}`;
   await queryTestDatabase(
     `INSERT INTO conversations (id, type, name, description, created_by)
      VALUES ($1, $2, $3, 'Canal de teste', $4)`,

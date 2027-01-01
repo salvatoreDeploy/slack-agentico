@@ -41,7 +41,7 @@ export default async function ShellLayout({ children }: LayoutProps<"/">) {
   return (
     <SwrProvider>
       <RealtimeProvider url={loadEnv().CHAT_API_PUBLIC_URL}>
-        <OpenDirectConversationProvider listedIds={directConversations.directConversations.map(({ id }) => id)}>
+        <OpenDirectConversationProvider>
           <ProfilePanelProvider>
             <div className="flex h-full flex-1">
               <Rail person={me.person} />

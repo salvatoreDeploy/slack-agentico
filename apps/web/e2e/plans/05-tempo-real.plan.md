@@ -94,3 +94,52 @@ Steps:
 
 Expected: a reconexão é recusada com `unauthenticated`, e a página vai a Entrar com o Canal no
 `voltar`.
+
+## 4. Barra lateral e Convite na hora
+
+### 4.1 barra-lateral-na-hora
+
+**File:** `e2e/05-tempo-real/barra-lateral-na-hora.spec.ts`
+
+#### o Canal público criado aparece na barra lateral da outra Pessoa
+
+Steps:
+1. Num segundo contexto, entrar como a outra Pessoa e esperar o tempo real dela.
+2. Criar um Canal público pelo diálogo "Criar canal" na página da Pessoa.
+
+Expected: o Canal aparece uma vez na seção Canais da outra Pessoa, sem recarregar, e a seção segue
+na ordem de nome, byte a byte.
+
+#### o Canal privado aparece para quem foi convidado, com o Histórico
+
+Steps:
+1. Criar um Canal privado só com a Pessoa, com uma Mensagem gravada antes do Convite.
+2. Num segundo contexto, entrar como a outra Pessoa e esperar o tempo real dela.
+3. Abrir o Canal na página da Pessoa e convidar a outra Pessoa pela lista de Participantes.
+
+Expected: o Canal aparece na barra lateral da outra Pessoa, sem recarregar, e ao abri-lo o
+Histórico mostra a Mensagem anterior e o Aviso do Convite.
+
+#### a Conversa direta aparece para a outra Pessoa depois da primeira Mensagem
+
+Steps:
+1. Gravar Conversas diretas com Mensagem da outra Pessoa consigo mesma e com a terceira Pessoa.
+2. Num segundo contexto, entrar como a outra Pessoa e esperar o tempo real dela.
+3. Na página da Pessoa, abrir a Conversa direta com a outra Pessoa por "Nova conversa" e enviar a
+   primeira Mensagem.
+
+Expected: a barra lateral da outra Pessoa passa a ter a Conversa com a Pessoa entre a consigo mesma
+e a com a terceira Pessoa, sem recarregar; na página da Pessoa, a Mensagem sai de "Enviando" e a
+linha da Conversa segue destacada.
+
+### 4.2 convite-na-hora
+
+**File:** `e2e/05-tempo-real/convite-na-hora.spec.ts`
+
+Steps:
+1. Criar um Canal privado com a Pessoa e a outra Pessoa.
+2. Num segundo contexto, entrar como a outra Pessoa, abrir o Canal e esperar o tempo real dela.
+3. Abrir o Canal na página da Pessoa e convidar a terceira Pessoa pela lista de Participantes.
+
+Expected: na página da outra Pessoa, a contagem passa a "3 participantes" e o Aviso aparece uma vez,
+sem recarregar; na da Pessoa, a contagem também é 3 e o Aviso aparece uma vez só.
