@@ -6,7 +6,7 @@ import { login, signedInPerson, TestPerson } from './support/auth-routes.js';
 import { deleteChannel, insertChannel } from './support/conversation-rows.js';
 import { createTestApp } from './support/create-test-app.js';
 import { sendMessage } from './support/message-routes.js';
-import { connectSocket, emitWithAck, nextEvent } from './support/realtime-client.js';
+import { connectSocket, emitWithAck, nextEvent, nextEvents } from './support/realtime-client.js';
 import { closeTestDatabase } from './support/test-database.js';
 
 describe('Aviso de digitando (e2e)', () => {
@@ -99,6 +99,20 @@ describe('Aviso de digitando (e2e)', () => {
       type: 'typing.stopped',
       data: { conversation_id: channelId, person_id: alice.person.id },
     });
+  });
+
+  it('o typing_stopped logo depois do primeiro typing chega depois do typing.started', async () => {
+    const alice = await signedInPerson(app);
+    const bob = await signedInPerson(app);
+    const channelId = await privateChannel([alice.person, bob.person]);
+    const aliceSocket = await connect(alice.token);
+    const bobSocket = await connect(bob.token);
+    const inBob = nextEvents(bobSocket, 2);
+
+    aliceSocket.emit('typing', { conversation_id: channelId });
+    aliceSocket.emit('typing_stopped', { conversation_id: channelId });
+
+    expect((await inBob).map(({ type }) => type)).toEqual(['typing.started', 'typing.stopped']);
   });
 
   it('a conexão que cai emite typing.stopped para as Conversas em que escrevia', async () => {

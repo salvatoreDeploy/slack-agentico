@@ -50,6 +50,8 @@ interface SocketData {
   participations: Set<string>;
   /** As Conversas do último `typing` sem `typing_stopped`, avisadas como paradas na queda. */
   typingIn: Set<string>;
+  /** O fim do último passo do Aviso de digitando, para os seguintes rodarem na ordem em que chegaram. */
+  typingQueue: Promise<void>;
 }
 
 /** O que o gateway emite direto ao socket, fora das salas. */
@@ -134,9 +136,11 @@ export class RealtimeGateway
 
   /** Na queda da conexão, as Conversas em que ela escrevia recebem `typing.stopped`. */
   handleDisconnect(socket: RealtimeSocket): void {
-    for (const conversationId of socket.data.typingIn) {
-      void this.announceStopped(socket, conversationId);
-    }
+    void this.inTypingOrder(socket, async () => {
+      for (const conversationId of socket.data.typingIn) {
+        await this.announceStopped(socket, conversationId);
+      }
+    });
   }
 
   /**
@@ -171,6 +175,7 @@ export class RealtimeGateway
     socket.data.sessionId = sessionId;
     socket.data.participations = new Set();
     socket.data.typingIn = new Set();
+    socket.data.typingQueue = Promise.resolve();
   }
 
   /**
@@ -180,8 +185,38 @@ export class RealtimeGateway
    */
   @SubscribeMessage('typing')
   async typing(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() payload: unknown, @Ack() ack?: () => void): Promise<void> {
-    try {
+    await this.inTypingOrder(socket, () => this.startTyping(socket, conversationIdOf(payload)));
+    ack?.();
+  }
+
+  /** O `typing_stopped` do cliente, repassado só numa Conversa em que a conexão escrevia. O ack, como o do `typing`. */
+  @SubscribeMessage('typing_stopped')
+  async typingStopped(
+    @ConnectedSocket() socket: RealtimeSocket,
+    @MessageBody() payload: unknown,
+    @Ack() ack?: () => void,
+  ): Promise<void> {
+    await this.inTypingOrder(socket, async () => {
       const conversationId = conversationIdOf(payload);
+      if (conversationId !== null && socket.data.typingIn.delete(conversationId)) {
+        await this.announceStopped(socket, conversationId);
+      }
+    });
+    ack?.();
+  }
+
+  /**
+   * Roda o passo do Aviso de digitando depois dos anteriores da mesma conexão. Sem a fila, um
+   * `typing_stopped` ou a queda que chega enquanto o `typing` ainda consulta o banco não acharia a
+   * Conversa, e o `typing.started` sairia depois, sem nada que o encerre. O passo nunca lança.
+   */
+  private inTypingOrder(socket: RealtimeSocket, step: () => Promise<void>): Promise<void> {
+    socket.data.typingQueue = socket.data.typingQueue.then(step);
+    return socket.data.typingQueue;
+  }
+
+  private async startTyping(socket: RealtimeSocket, conversationId: string | null): Promise<void> {
+    try {
       if (conversationId === null || !(await this.participates(socket, conversationId))) {
         return;
       }
@@ -194,23 +229,7 @@ export class RealtimeGateway
       );
     } catch (error) {
       this.logger.warn(`O Aviso de digitando não foi repassado: ${messageOf(error)}`);
-    } finally {
-      ack?.();
     }
-  }
-
-  /** O `typing_stopped` do cliente, repassado só numa Conversa em que a conexão escrevia. O ack, como o do `typing`. */
-  @SubscribeMessage('typing_stopped')
-  async typingStopped(
-    @ConnectedSocket() socket: RealtimeSocket,
-    @MessageBody() payload: unknown,
-    @Ack() ack?: () => void,
-  ): Promise<void> {
-    const conversationId = conversationIdOf(payload);
-    if (conversationId !== null && socket.data.typingIn.delete(conversationId)) {
-      await this.announceStopped(socket, conversationId);
-    }
-    ack?.();
   }
 
   private async announceStopped(socket: RealtimeSocket, conversationId: string): Promise<void> {
