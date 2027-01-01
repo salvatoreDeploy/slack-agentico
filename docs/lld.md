@@ -1,6 +1,6 @@
 # LLD — Full Cycle Chat
 
-2026-12-26 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
+2026-12-31 · Luiz Carlos · Status: rascunho · HLD: [hld.md](hld.md)
 
 **Onde mora cada fato**
 
@@ -382,7 +382,7 @@ das planejadas, nas specs da F03 e da F04, até o snapshot recebê-las.
 
 | Método e caminho | Situação | Comportamento |
 | --- | --- | --- |
-| `GET /v1/channels` | existe | Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome |
+| `GET /v1/channels` | existe | Os Canais, públicos e privados, de que a Pessoa participa, em ordem de nome, byte a byte (`COLLATE "C"`): com nomes só de `a-z`, `0-9` e `-`, a web acha a mesma posição para o Canal que chega pelo `conversation.added`, em qualquer ambiente |
 | `POST /v1/channels` | existe | Cria o Canal público com o nome normalizado e grava a participação de todas as Pessoas; o nome já usado responde 409 `channel_name_taken` (spec da F02, "Nome do Canal"). Com `type: private_channel`, cria o Canal privado e grava só a participação de quem cria, sem o lock das participações |
 | `GET /v1/conversations/:id` | existe | A Conversa, conferindo a participação; o 404 segue "Segurança"; traz a `participant_count`, `is_self` e `counterpart` em toda Conversa; na Conversa direta, a outra Pessoa, achada pelo `direct_key`, ou a própria Pessoa na Conversa consigo mesma; nos Canais, `false` e `null` |
 | `POST /v1/direct-conversations` | existe | Abre a Conversa direta com a Pessoa do `person_id`: encontra a que existe ou a cria, com as participações, numa transação; dois pedidos simultâneos recebem a mesma; responde 200 nos dois casos; a Pessoa que não existe responde 404 `not_found` |
@@ -504,10 +504,10 @@ PDFs, perguntas pendentes vencidas) estão a definir.
 | A definir | Sessão | Atividade: Menções, DMs, Tarefas | Abrir a mensagem; concluir e reabrir tarefa delegada | a detalhar |
 | Painel na casca | Sessão | O perfil da Pessoa (`GET /v1/people/:id`), por uma Server Action chamada pelo painel | Aberto pelo nome ou pelo avatar do autor de uma Mensagem, à direita da Conversa; com o painel aberto, troca a Pessoa. Fecha com Esc, com "Fechar perfil" e quando o endereço muda, e o foco volta a quem o abriu. "Enviar mensagem" abre a Conversa direta pela Server Action de "Nova conversa". Editar o próprio perfil e a Presença fica com a F09 | existe |
 | `/conversas/<id>` | Sessão | A Conversa direta (`GET /v1/conversations/:id`) | O cabeçalho com a outra Pessoa, o começo da Conversa direta (ou da Conversa consigo mesma) e as Mensagens, como no Canal. Com o id de um Canal, redireciona para `/canais/<id>`, e a página do Canal faz o contrário. A Conversa encerrada mostra "alguém" no cabeçalho, sem perfil, só as Mensagens de quem ficou e o aviso do PRD no lugar do campo de Mensagem | existe |
-| Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. A primeira Mensagem revalida o layout, e a linha passa a vir da API. Alteração `planejada` (spec da F05, "BFF e telas"): o evento `conversation.added` acrescenta a linha, sem revalidar o layout. A Conversa encerrada aparece por último, como "alguém", sem perfil | existe |
+| Barra lateral (casca) | Sessão | Os Canais (`GET /v1/channels`) e as Conversas diretas (`GET /v1/direct-conversations`), lidos pelo layout | A seção Conversas diretas, abaixo de Canais, com as linhas na ordem da API e "Nova conversa" no fim. A Conversa direta aberta que não está na lista entra pela página, por um contexto do cliente, na posição da ordem, e sai quando a Pessoa sai dela, sem gravar nada. O evento `conversation.added` acrescenta o Canal ou a Conversa direta na posição da ordem, sem nova leitura nem revalidação do layout, e a Conversa que já está na lista é ignorada (spec da F05, "BFF e telas"); assim, a primeira Mensagem de uma Conversa direta a leva à lista das duas Pessoas. A Conversa encerrada aparece por último, como "alguém", sem perfil | existe |
 | Diálogo na casca | Sessão | A busca de Pessoas no Workspace todo (`GET /v1/people`, sem a Conversa), pela Server Action, com a espera e o descarte do Convite | "Nova conversa", aberto pelo botão da seção Conversas diretas da barra lateral: escolher uma Pessoa abre a Conversa direta por uma Server Action (`POST /v1/direct-conversations`), que leva a `/conversas/<id>`, e o foco vai ao campo de Mensagem | existe |
 | Diálogo na casca | Sessão | — | Criar Canal público (F02) e privado (F03, pelo "Tornar privado"), pela ação "Adicionar canal" da barra lateral | existe |
-| Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página é revalidada, e o Aviso no histórico e a contagem aparecem na hora. O modo de criação abre sozinho logo depois de criar o Canal privado: a ação de criar leva a `/canais/<id>?convidar=1`, e a página abre o diálogo com "Pular" no lugar de "Cancelar" e tira o parâmetro do endereço quando ele fecha | existe |
+| Diálogo na página do Canal privado | Sessão | A busca de Pessoas (`GET /v1/people`), pela Server Action, depois da "Espera da busca de Pessoas"; a resposta de uma busca que ficou para trás é descartada | Convidar pessoas, aberto pela lista de Participantes; no sucesso, a página de quem convidou é revalidada. O Aviso no histórico (`history.item_added`) e a contagem (`conversation.participant_count_changed`) chegam na hora a todos os Participantes com o Canal aberto, e o Aviso não se repete com a revalidação. A lista de Participantes do diálogo vem da página. O modo de criação abre sozinho logo depois de criar o Canal privado: a ação de criar leva a `/canais/<id>?convidar=1`, e a página abre o diálogo com "Pular" no lugar de "Cancelar" e tira o parâmetro do endereço quando ele fecha | existe |
 | A definir | Sessão; conectar e desconectar só para administrador | Agentes e estado de conexão | Conectar e desconectar agente | a detalhar |
 
 O endereço de uma Conversa leva o id dela, e não o nome, para o nome de um Canal privado não
@@ -518,8 +518,9 @@ aparecer no endereço.
 - A página carrega pelos Server Components, e o que eles leem é o dado inicial do cache do SWR da
   casca. O cache vive enquanto a casca está montada: quem entra depois de Sair, na mesma aba, não
   vê o que a Pessoa anterior leu.
-- As chaves são a lista de Canais, a lista de Conversas diretas e as páginas do Histórico de cada
-  Conversa, pela paginação infinita e pelo `before`. As leituras do cliente são Server Actions, com
+- As chaves são a lista de Canais, a lista de Conversas diretas, as páginas do Histórico de cada
+  Conversa, pela paginação infinita e pelo `before`, e a contagem de Participantes de cada Canal
+  privado, que só os eventos mudam. As leituras do cliente são Server Actions, com
   o 401 como em "Sessão no cliente".
 - Sem revalidação automática: abrir a página, voltar à aba e a volta da rede não leem de novo.
 - Cada leitura nova do servidor (abrir a página de novo, um `revalidatePath`) substitui no cache a
@@ -529,6 +530,9 @@ aparecer no endereço.
   da F05, "Juntar o Histórico").
 - O `history.item_added` entra direto no cache do Histórico, sem nova requisição, sem repetir o
   item que a resposta do envio já pôs; a Conversa que não está no cache fica como está.
+- O `conversation.added` entra na lista de Canais ou na de Conversas diretas, na posição da ordem,
+  e o `conversation.participant_count_changed`, na contagem da Conversa, os dois sem nova
+  requisição.
 - Planejada: os outros eventos do WebSocket atualizam o cache direto, sem nova requisição, e as não
   lidas e as notificações entram nele com a F06 e a F08. Na primeira conexão de uma aba e na resposta
   "perdido" da reconexão, o cliente revalida a Conversa aberta e a barra lateral, preservando o

@@ -1,6 +1,6 @@
 # 05: Barra lateral e Convite na hora
 
-**Status:** a fazer
+**Status:** em andamento
 
 **O que construir:** a barra lateral se atualiza sozinha. O Canal público criado aparece para todas
 as Pessoas, o Canal privado aparece para quem foi convidado, com o Histórico anterior, e a
